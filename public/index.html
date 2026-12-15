@@ -1,0 +1,118 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#080808">
+  <title>SubTrack</title>
+  <script src="https://telegram.org/js/telegram-web-app.js"></script>
+  <style>
+    :root { color-scheme: dark; font-family: Inter, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; background:#080808; color:#f5f5f5; }
+    * { box-sizing: border-box; }
+    body { margin:0; padding:28px 18px 40px; max-width:620px; margin-inline:auto; }
+    header { text-align:center; margin:34px 0 30px; }
+    h1 { font-size:32px; margin:0 0 10px; letter-spacing:-1.3px; }
+    .muted { color:#929292; }
+    .panel, .subscription, .notice { border:1px solid #292929; background:linear-gradient(145deg,#1d1d1f,#111); border-radius:22px; padding:18px; margin:14px 0; }
+    input, select, button { width:100%; border:1px solid #303030; border-radius:14px; padding:15px; font:inherit; }
+    input, select { background:#171719; color:white; margin:6px 0; }
+    button { background:#f2f2f2; color:#111; font-weight:650; cursor:pointer; margin-top:10px; }
+    button.secondary { background:#171719; border-color:#303030; color:#eee; }
+    button.danger { width:auto; background:#302020; border-color:#633535; color:#f18a8a; padding:10px 14px; margin:0; }
+    .subscription { display:flex; align-items:center; justify-content:space-between; gap:12px; }
+    .service { font-weight:650; font-size:18px; }
+    .price { font-weight:700; white-space:nowrap; }
+    .notice { color:#aaa; font-size:13px; text-align:center; }
+    #list { margin-top:20px; }
+  </style>
+</head>
+<body>
+  <header><h1>SubTrack</h1><div class="muted">Manage your subscriptions</div></header>
+  <section class="panel">
+    <form id="subscription-form">
+      <input id="service" placeholder="Name" maxlength="100" required>
+      <input id="price" type="number" placeholder="Price" min="0.01" step="0.01" required>
+      <select id="currency"><option value="USD">$ USD</option><option value="EUR">€ EUR</option><option value="RUB">₽ RUB</option></select>
+      <input id="renewal-date" type="date" required>
+      <button type="submit">Add subscription</button>
+    </form>
+  </section>
+  <div id="list"></div>
+  <div class="notice">All logos and trademarks belong to their respective owners. Used for identification purposes only.</div>
+  <script>
+    const tg = window.Telegram?.WebApp;
+    tg?.ready();
+    tg?.expand();
+
+    const apiHeaders = () => ({
+      "Content-Type": "application/json",
+      "X-Telegram-Init-Data": tg?.initData || ""
+    });
+
+    async function request(path, options = {}) {
+      const response = await fetch(path, { ...options, headers: { ...apiHeaders(), ...(options.headers || {}) } });
+      if (!response.ok) {
+        const detail = await response.text();
+        throw new Error(detail || "Request failed");
+      }
+      return response.status === 204 ? null : response.json();
+    }
+
+    async function loadSubscriptions() {
+      const list = document.getElementById("list");
+      list.innerHTML = "";
+      try {
+        const items = await request("/subscriptions");
+        if (!items.length) {
+          list.innerHTML = '<div class="notice">No subscriptions yet.</div>';
+          return;
+        }
+        for (const item of items) {
+          const card = document.createElement("article");
+          card.className = "subscription";
+          const info = document.createElement("div");
+          const name = document.createElement("div");
+          name.className = "service";
+          name.textContent = item.service_name;
+          const date = document.createElement("div");
+          date.className = "muted";
+          date.textContent = new Date(item.renewal_date + "T00:00:00").toLocaleDateString();
+          info.append(name, date);
+          const amount = document.createElement("div");
+          amount.className = "price";
+          amount.textContent = new Intl.NumberFormat(undefined, { style:"currency", currency:item.currency }).format(item.price);
+          const del = document.createElement("button");
+          del.className = "danger";
+          del.textContent = "Delete";
+          del.addEventListener("click", async () => {
+            try { await request("/subscriptions/" + item.id, { method:"DELETE" }); await loadSubscriptions(); }
+            catch (error) { alert(error.message); }
+          });
+          card.append(info, amount, del);
+          list.append(card);
+        }
+      } catch (error) {
+        list.innerHTML = '<div class="notice">Open SubTrack inside Telegram to load your subscriptions.</div>';
+        console.error(error);
+      }
+    }
+
+    document.getElementById("subscription-form").addEventListener("submit", async (event) => {
+      event.preventDefault();
+      const payload = {
+        service_name: document.getElementById("service").value.trim(),
+        price: Number(document.getElementById("price").value),
+        currency: document.getElementById("currency").value,
+        renewal_date: document.getElementById("renewal-date").value
+      };
+      try {
+        await request("/subscriptions", { method:"POST", body:JSON.stringify(payload) });
+        event.target.reset();
+        await loadSubscriptions();
+      } catch (error) { alert(error.message); }
+    });
+
+    loadSubscriptions();
+  </script>
+</body>
+</html>
