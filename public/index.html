@@ -2,117 +2,277 @@
 <html lang="en">
 <head>
   <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta name="theme-color" content="#080808">
-  <title>SubTrack</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#090909">
+  <title>SubTracking</title>
   <script src="https://telegram.org/js/telegram-web-app.js"></script>
   <style>
-    :root { color-scheme: dark; font-family: Inter, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; background:#080808; color:#f5f5f5; }
+    :root {
+      color-scheme: dark;
+      font-family: Inter, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+      background: #08090b;
+      color: #f7f7f8;
+      --muted: #92949b;
+      --glass: rgba(255,255,255,.055);
+      --line: rgba(255,255,255,.09);
+    }
     * { box-sizing: border-box; }
-    body { margin:0; padding:28px 18px 40px; max-width:620px; margin-inline:auto; }
-    header { text-align:center; margin:34px 0 30px; }
-    h1 { font-size:32px; margin:0 0 10px; letter-spacing:-1.3px; }
-    .muted { color:#929292; }
-    .panel, .subscription, .notice { border:1px solid #292929; background:linear-gradient(145deg,#1d1d1f,#111); border-radius:22px; padding:18px; margin:14px 0; }
-    input, select, button { width:100%; border:1px solid #303030; border-radius:14px; padding:15px; font:inherit; }
-    input, select { background:#171719; color:white; margin:6px 0; }
-    button { background:#f2f2f2; color:#111; font-weight:650; cursor:pointer; margin-top:10px; }
-    button.secondary { background:#171719; border-color:#303030; color:#eee; }
-    button.danger { width:auto; background:#302020; border-color:#633535; color:#f18a8a; padding:10px 14px; margin:0; }
-    .subscription { display:flex; align-items:center; justify-content:space-between; gap:12px; }
-    .service { font-weight:650; font-size:18px; }
-    .price { font-weight:700; white-space:nowrap; }
-    .notice { color:#aaa; font-size:13px; text-align:center; }
-    #list { margin-top:20px; }
+    body {
+      margin: 0 auto;
+      width: 100%;
+      max-width: 620px;
+      min-height: 100vh;
+      padding: max(24px, env(safe-area-inset-top)) 20px max(34px, env(safe-area-inset-bottom));
+      background: radial-gradient(ellipse at 50% 0%, #17191d 0%, #0b0c0e 43%, #070809 100%);
+    }
+    button, input, select { font: inherit; }
+    button { cursor: pointer; }
+    header { text-align: center; padding: 22px 0 24px; }
+    h1 { margin: 0; font-size: clamp(32px, 8vw, 46px); line-height: 1.12; font-weight: 750; letter-spacing: -1.8px; }
+    .subtitle { margin-top: 12px; color: var(--muted); font-size: 15px; }
+    .toolbar { display:flex; justify-content:center; gap:10px; margin: 2px 0 24px; }
+    .pill {
+      min-width: 48px; height: 44px; padding: 0 15px; border-radius: 24px;
+      color:#f5f5f6; background:linear-gradient(145deg,rgba(255,255,255,.11),rgba(255,255,255,.035));
+      border:1px solid rgba(255,255,255,.12); box-shadow:inset 0 1px 0 rgba(255,255,255,.08),0 6px 20px #0005;
+      font-weight:700; transition:.18s ease;
+    }
+    .pill.active { background:linear-gradient(145deg,#34363b,#191a1e); border-color:#555860; }
+    .glass {
+      background:linear-gradient(145deg,rgba(255,255,255,.085),rgba(255,255,255,.025));
+      border:1px solid var(--line); border-radius:26px;
+      box-shadow:inset 0 1px 0 rgba(255,255,255,.07),0 16px 38px rgba(0,0,0,.24);
+      backdrop-filter:blur(18px); -webkit-backdrop-filter:blur(18px);
+    }
+    .form-card { padding:17px; }
+    .field {
+      display:flex; align-items:center; gap:13px; min-height:66px; padding:0 16px;
+      border-radius:17px; background:rgba(0,0,0,.2); border:1px solid rgba(255,255,255,.075);
+      margin:0 0 10px;
+    }
+    .field-icon { color:#aeb0b6; width:20px; text-align:center; font-size:18px; flex:none; }
+    .field input, .field select {
+      width:100%; min-width:0; border:0; outline:0; color:#f5f5f6; background:transparent;
+      padding:17px 0; font-size:16px;
+    }
+    .field input::placeholder { color:#85878e; opacity:1; }
+    .field select { appearance:auto; }
+    .primary, .secondary {
+      width:100%; min-height:62px; border-radius:17px; font-size:17px; font-weight:750;
+      transition:transform .15s ease,filter .15s ease;
+    }
+    .primary { color:#101114; background:linear-gradient(180deg,#fff,#dcdde0); border:1px solid #fff; box-shadow:0 5px 18px #0005; }
+    .secondary { margin-top:12px; color:#f4f4f5; background:linear-gradient(145deg,rgba(255,255,255,.09),rgba(255,255,255,.025)); border:1px solid rgba(255,255,255,.1); }
+    button:active { transform:scale(.985); }
+    #list-section { margin-top:24px; }
+    .list-heading { display:flex; align-items:center; justify-content:space-between; margin:0 3px 14px; }
+    .list-heading h2 { font-size:21px; margin:0; letter-spacing:-.5px; }
+    #subscription-list { display:grid; gap:13px; }
+    .subscription {
+      display:flex; align-items:center; gap:14px; padding:15px 14px; min-height:112px;
+      border-radius:25px; border:1px solid var(--card-border);
+      background:linear-gradient(115deg,var(--card-bg),rgba(10,10,10,.72));
+      box-shadow:inset 0 1px 0 rgba(255,255,255,.09),0 12px 25px #0005;
+      backdrop-filter:blur(14px); -webkit-backdrop-filter:blur(14px);
+    }
+    .subscription:nth-child(3n+1) { --card-bg:rgba(12,91,52,.35); --card-border:rgba(38,169,104,.45); }
+    .subscription:nth-child(3n+2) { --card-bg:rgba(119,91,10,.29); --card-border:rgba(190,157,31,.42); }
+    .subscription:nth-child(3n) { --card-bg:rgba(125,62,18,.28); --card-border:rgba(188,104,42,.42); }
+    .brand {
+      width:70px; height:70px; flex:none; display:grid; place-items:center; border-radius:20px;
+      background:rgba(255,255,255,.075); color:#fff; font-weight:800; font-size:27px;
+      letter-spacing:-1px;
+    }
+    .brand svg { width:39px; height:39px; fill:currentColor; }
+    .sub-info { min-width:0; flex:1; }
+    .service { font-size:18px; font-weight:750; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+    .date { color:#b3b4b8; font-size:14px; margin-top:5px; }
+    .amount { font-size:17px; font-weight:750; white-space:nowrap; }
+    .delete {
+      flex:none; border:1px solid rgba(225,91,91,.28); color:#f18a8d;
+      background:rgba(151,47,47,.16); border-radius:16px; padding:12px 13px; font-weight:700;
+    }
+    .empty, .notice {
+      padding:22px 18px; text-align:center; color:#a1a2a8; font-size:14px; line-height:1.5;
+    }
+    .footer { margin-top:22px; display:grid; gap:10px; }
+    .footer .glass { padding:15px 16px; text-align:center; color:#85878e; font-size:12px; line-height:1.5; }
+    .hidden { display:none !important; }
+    @media (max-width:390px) {
+      body { padding-left:14px; padding-right:14px; }
+      .subscription { gap:10px; padding:12px 10px; }
+      .brand { width:56px; height:56px; border-radius:17px; }
+      .service { font-size:16px; }
+      .amount { font-size:15px; }
+      .delete { padding:10px 9px; font-size:13px; }
+    }
   </style>
 </head>
 <body>
-  <header><h1>SubTrack</h1><div class="muted">Manage your subscriptions</div></header>
-  <section class="panel">
+  <header>
+    <h1>SubTracking</h1>
+    <div class="subtitle" data-i18n="subtitle">Manage your subscriptions</div>
+  </header>
+
+  <div class="toolbar" aria-label="Preferences">
+    <button class="pill active" id="currency-usd" type="button" aria-label="US dollar">$</button>
+    <button class="pill" id="currency-rub" type="button" aria-label="Russian ruble">₽</button>
+    <button class="pill active" id="lang-en" type="button">EN</button>
+    <button class="pill" id="lang-ru" type="button">RU</button>
+  </div>
+
+  <section class="glass form-card">
     <form id="subscription-form">
-      <input id="service" placeholder="Name" maxlength="100" required>
-      <input id="price" type="number" placeholder="Price" min="0.01" step="0.01" required>
-      <select id="currency"><option value="USD">$ USD</option><option value="EUR">€ EUR</option><option value="RUB">₽ RUB</option></select>
-      <input id="renewal-date" type="date" required>
-      <button type="submit">Add subscription</button>
+      <label class="field">
+        <span class="field-icon">✦</span>
+        <input id="service" data-i18n-placeholder="name" placeholder="Name" maxlength="100" required>
+      </label>
+      <label class="field">
+        <span class="field-icon" id="currency-symbol">$</span>
+        <input id="price" type="number" data-i18n-placeholder="price" placeholder="Price" min="0.01" step="0.01" required>
+      </label>
+      <label class="field">
+        <span class="field-icon">▦</span>
+        <input id="renewal-date" type="date" required aria-label="Renewal date">
+      </label>
+      <button class="primary" type="submit" data-i18n="add">Add</button>
     </form>
+    <button class="secondary" id="toggle-list" type="button" data-i18n="view">View subscriptions</button>
   </section>
-  <div id="list"></div>
-  <div class="notice">All logos and trademarks belong to their respective owners. Used for identification purposes only.</div>
+
+  <section id="list-section" class="hidden">
+    <div class="list-heading"><h2 data-i18n="yourSubs">Your subscriptions</h2></div>
+    <div id="subscription-list"></div>
+  </section>
+
+  <div class="footer">
+    <div class="glass" data-i18n="trademarks">All logos and trademarks belong to their respective owners. Used for identification purposes only.</div>
+    <div class="glass">© 2026 Prokhor Yatsenko. All rights to this mini app are reserved.</div>
+  </div>
+
   <script>
     const tg = window.Telegram?.WebApp;
     tg?.ready();
     tg?.expand();
 
-    const apiHeaders = () => ({
-      "Content-Type": "application/json",
-      "X-Telegram-Init-Data": tg?.initData || ""
-    });
+    const translations = {
+      en: { subtitle:"Manage your subscriptions", name:"Name", price:"Price", add:"Add", view:"View subscriptions", hide:"Hide subscriptions", yourSubs:"Your subscriptions", empty:"No subscriptions yet.", delete:"Delete", saved:"Subscription added.", trademarks:"All logos and trademarks belong to their respective owners. Used for identification purposes only.", invalid:"Open SubTracking from the bot's Main App button in Telegram." },
+      ru: { subtitle:"Управляйте своими подписками", name:"Название", price:"Цена", add:"Добавить", view:"Список подписок", hide:"Скрыть подписки", yourSubs:"Ваши подписки", empty:"Подписок пока нет.", delete:"Удалить", saved:"Подписка добавлена.", trademarks:"Все логотипы и товарные знаки принадлежат их владельцам. Используются только для идентификации.", invalid:"Откройте SubTracking через кнопку Main App в Telegram." }
+    };
+    let language = "en";
+    let currency = "USD";
+    let listVisible = false;
+
+    const t = key => translations[language][key] || key;
+    const initData = () => tg?.initData || "";
+    const apiHeaders = () => ({ "Content-Type":"application/json", "X-Telegram-Init-Data":initData() });
 
     async function request(path, options = {}) {
-      const response = await fetch(path, { ...options, headers: { ...apiHeaders(), ...(options.headers || {}) } });
+      const response = await fetch(path, { ...options, headers:{ ...apiHeaders(), ...(options.headers || {}) } });
       if (!response.ok) {
-        const detail = await response.text();
-        throw new Error(detail || "Request failed");
+        const body = await response.json().catch(() => ({}));
+        throw new Error(body.detail || "Request failed");
       }
       return response.status === 204 ? null : response.json();
     }
 
+    function setLanguage(next) {
+      language = next;
+      document.documentElement.lang = next;
+      document.querySelectorAll("[data-i18n]").forEach(el => { el.textContent = t(el.dataset.i18n); });
+      document.querySelectorAll("[data-i18n-placeholder]").forEach(el => { el.placeholder = t(el.dataset.i18nPlaceholder); });
+      document.getElementById("toggle-list").textContent = t(listVisible ? "hide" : "view");
+      document.getElementById("lang-en").classList.toggle("active", next === "en");
+      document.getElementById("lang-ru").classList.toggle("active", next === "ru");
+      if (listVisible) loadSubscriptions();
+    }
+
+    function setCurrency(next) {
+      currency = next;
+      document.getElementById("currency-symbol").textContent = next === "USD" ? "$" : "₽";
+      document.getElementById("currency-usd").classList.toggle("active", next === "USD");
+      document.getElementById("currency-rub").classList.toggle("active", next === "RUB");
+    }
+
+    function brandFor(name) {
+      const value = name.trim().toLowerCase();
+      if (value.includes("telegram")) return '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M21.7 3.3 18.6 20c-.2 1.2-.9 1.5-1.8.9l-5-3.7-2.4 2.3c-.3.3-.6.6-1.2.6l.4-5.1 9.3-8.4c.4-.4-.1-.6-.6-.2L6 13.6 1.1 12c-1.1-.3-1.1-1 .2-1.5L20 3.2c.9-.3 1.9.2 1.7.1Z"/></svg>';
+      if (value.includes("spotify")) return '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 1.8A10.2 10.2 0 1 0 12 22.2 10.2 10.2 0 0 0 12 1.8Zm4.7 14.7a.8.8 0 0 1-1.1.3 9.2 9.2 0 0 0-7.9-.9.8.8 0 1 1-.5-1.5 10.8 10.8 0 0 1 9.2 1 .8.8 0 0 1 .3 1.1Zm1.3-2.8a1 1 0 0 1-1.3.3 11.5 11.5 0 0 0-9.3-1.1 1 1 0 1 1-.6-1.8 13.3 13.3 0 0 1 10.9 1.3 1 1 0 0 1 .3 1.3Zm.1-2.9a1.2 1.2 0 0 1-1.6.4 14 14 0 0 0-10.6-1.2 1.2 1.2 0 1 1-.7-2.2 16.3 16.3 0 0 1 12.5 1.4 1.2 1.2 0 0 1 .4 1.6Z"/></svg>';
+      if (value.includes("yandex") || value.includes("яндекс")) return "Я";
+      return name.trim().slice(0,1).toUpperCase() || "•";
+    }
+
     async function loadSubscriptions() {
-      const list = document.getElementById("list");
-      list.innerHTML = "";
+      const target = document.getElementById("subscription-list");
+      target.innerHTML = "";
       try {
         const items = await request("/subscriptions");
         if (!items.length) {
-          list.innerHTML = '<div class="notice">No subscriptions yet.</div>';
+          target.innerHTML = '<div class="glass empty">' + t("empty") + '</div>';
           return;
         }
         for (const item of items) {
           const card = document.createElement("article");
           card.className = "subscription";
+          const brand = document.createElement("div");
+          brand.className = "brand";
+          brand.innerHTML = brandFor(item.service_name);
           const info = document.createElement("div");
+          info.className = "sub-info";
           const name = document.createElement("div");
           name.className = "service";
           name.textContent = item.service_name;
           const date = document.createElement("div");
-          date.className = "muted";
-          date.textContent = new Date(item.renewal_date + "T00:00:00").toLocaleDateString();
-          info.append(name, date);
+          date.className = "date";
+          date.textContent = new Date(item.renewal_date + "T00:00:00").toLocaleDateString(language === "ru" ? "ru-RU" : "en-GB", { day:"2-digit", month:"short" });
+          info.append(name,date);
           const amount = document.createElement("div");
-          amount.className = "price";
-          amount.textContent = new Intl.NumberFormat(undefined, { style:"currency", currency:item.currency }).format(item.price);
+          amount.className = "amount";
+          amount.textContent = new Intl.NumberFormat(language === "ru" ? "ru-RU" : "en-US", { style:"currency", currency:item.currency }).format(item.price);
           const del = document.createElement("button");
-          del.className = "danger";
-          del.textContent = "Delete";
+          del.className = "delete";
+          del.type = "button";
+          del.textContent = t("delete");
           del.addEventListener("click", async () => {
             try { await request("/subscriptions/" + item.id, { method:"DELETE" }); await loadSubscriptions(); }
             catch (error) { alert(error.message); }
           });
-          card.append(info, amount, del);
-          list.append(card);
+          card.append(brand,info,amount,del);
+          target.append(card);
         }
       } catch (error) {
-        list.innerHTML = '<div class="notice">Open SubTrack inside Telegram to load your subscriptions.</div>';
-        console.error(error);
+        target.innerHTML = '<div class="glass empty">' + (error.message === "Invalid Telegram initData" ? t("invalid") : error.message) + '</div>';
       }
     }
 
-    document.getElementById("subscription-form").addEventListener("submit", async (event) => {
+    document.getElementById("subscription-form").addEventListener("submit", async event => {
       event.preventDefault();
       const payload = {
-        service_name: document.getElementById("service").value.trim(),
-        price: Number(document.getElementById("price").value),
-        currency: document.getElementById("currency").value,
-        renewal_date: document.getElementById("renewal-date").value
+        service_name:document.getElementById("service").value.trim(),
+        price:Number(document.getElementById("price").value),
+        currency,
+        renewal_date:document.getElementById("renewal-date").value
       };
       try {
         await request("/subscriptions", { method:"POST", body:JSON.stringify(payload) });
         event.target.reset();
+        listVisible = true;
+        document.getElementById("list-section").classList.remove("hidden");
+        document.getElementById("toggle-list").textContent = t("hide");
         await loadSubscriptions();
       } catch (error) { alert(error.message); }
     });
 
-    loadSubscriptions();
+    document.getElementById("toggle-list").addEventListener("click", async () => {
+      listVisible = !listVisible;
+      document.getElementById("list-section").classList.toggle("hidden", !listVisible);
+      document.getElementById("toggle-list").textContent = t(listVisible ? "hide" : "view");
+      if (listVisible) await loadSubscriptions();
+    });
+    document.getElementById("currency-usd").addEventListener("click", () => setCurrency("USD"));
+    document.getElementById("currency-rub").addEventListener("click", () => setCurrency("RUB"));
+    document.getElementById("lang-en").addEventListener("click", () => setLanguage("en"));
+    document.getElementById("lang-ru").addEventListener("click", () => setLanguage("ru"));
   </script>
 </body>
 </html>
