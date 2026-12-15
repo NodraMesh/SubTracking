@@ -3,7 +3,7 @@ import os
 
 from aiogram import Bot, Dispatcher, types
 from aiogram.filters import Command
-from aiogram.types import WebAppInfo
+from aiogram.types import WebAppInfo, MenuButtonWebApp
 from dotenv import load_dotenv
 
 load_dotenv()
@@ -22,17 +22,14 @@ dp = Dispatcher()
 
 @dp.message(Command("start"))
 async def start_handler(message: types.Message):
-    keyboard = types.ReplyKeyboardMarkup(
-        keyboard=[[types.KeyboardButton(
-            text="My subscriptions",
+    await bot.set_chat_menu_button(
+        chat_id=message.chat.id,
+        menu_button=MenuButtonWebApp(
+            text="Open SubTrack",
             web_app=WebAppInfo(url=WEBAPP_URL),
-        )]],
-        resize_keyboard=True,
+        ),
     )
-    await message.answer(
-        "Welcome to SubTrack. Manage your subscriptions in one place.",
-        reply_markup=keyboard,
-    )
+    await message.answer("Welcome to SubTrack. Use the bot menu to open the app.")
 
 
 async def main():
