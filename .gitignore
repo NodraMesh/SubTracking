@@ -1,0 +1,22 @@
+# Python
+__pycache__/
+*.py[cod]
+*.so
+.venv/
+venv/
+.env
+.env.*
+!.env.example
+*.log
+
+# Local databases and tooling
+*.db
+.idea/
+.vscode/
+.DS_Store
+
+# Build outputs
+dist/
+build/
+*.egg-info/
+.vercel/
