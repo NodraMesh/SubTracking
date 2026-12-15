@@ -10,7 +10,7 @@ Part of the NodraTech ecosystem.
 - SQLAlchemy 2
 - PostgreSQL
 - Aiogram 3
-- Vercel (API and static frontend)
+- Vercel (FastAPI API and static frontend)
 
 ## Local setup
 
@@ -18,7 +18,7 @@ Part of the NodraTech ecosystem.
 2. Install dependencies: `pip install -r requirements.txt`
 3. Copy `.env.example` to `.env` and fill in local values.
 4. Run the API: `uvicorn main:app --reload`
-5. Run the bot separately: `python bot.py`
+5. Run the bot locally: `python bot.py`
 
 ## Environment variables
 
@@ -26,13 +26,14 @@ See `.env.example`. Never commit `.env`, bot tokens, database URLs, or webhook s
 
 ## Deployment
 
-The Vercel project uses `api/index.py` as its Python entrypoint and serves the Mini App from `public/index.html`.
+Vercel detects the root `index.py` FastAPI entrypoint. Static files in `public/` are served from Vercel's CDN.
 
-Configure environment variables in Vercel before deploying. A managed PostgreSQL database is provisioned separately and its connection URL is stored as `DATABASE_URL`.
+Configure environment variables in Vercel before deploying. Provision a managed PostgreSQL database separately and store its connection URL as `DATABASE_URL`.
 
-## Important
+## Telegram authentication
 
-- Telegram Mini App requests must include the raw `Telegram.WebApp.initData` in `X-Telegram-Init-Data`.
-- The backend verifies Telegram's signature before associating data with a Telegram account.
-- Do not use `initDataUnsafe` as an authentication source.
-- The polling-based bot in `bot.py` is intended for local development. Production bot delivery will be configured separately.
+Mini App requests must include the raw `Telegram.WebApp.initData` in `X-Telegram-Init-Data`. The backend verifies Telegram's signature before associating data with an account. Do not use `initDataUnsafe` for authentication.
+
+## Bot deployment
+
+The polling-based bot is for local development only. A production webhook endpoint and webhook registration must be configured before the bot is enabled in production.
