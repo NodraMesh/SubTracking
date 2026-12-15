@@ -3,7 +3,7 @@ import os
 
 from aiogram import Bot, Dispatcher, types
 from aiogram.filters import Command
-from aiogram.types import WebAppInfo, MenuButtonWebApp
+from aiogram.types import WebAppInfo, MenuButtonWebApp, ReplyKeyboardRemove
 from dotenv import load_dotenv
 
 load_dotenv()
@@ -29,7 +29,7 @@ async def start_handler(message: types.Message):
             web_app=WebAppInfo(url=WEBAPP_URL),
         ),
     )
-    await message.answer("Welcome to SubTrack. Use the bot menu to open the app.")
+    await message.answer("Welcome to SubTrack. Use the bot menu to open the app.", reply_markup=ReplyKeyboardRemove())
 
 
 async def main():
