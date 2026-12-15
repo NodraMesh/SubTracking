@@ -6,10 +6,10 @@ from sqlalchemy.orm import DeclarativeBase, sessionmaker
 
 load_dotenv()
 
-DATABASE_URL = os.getenv("DATABASE_URL")
+DATABASE_URL = os.getenv("DATABASE_URL_POOLED") or os.getenv("DATABASE_URL")
 
 if not DATABASE_URL:
-    raise RuntimeError("DATABASE_URL environment variable is required")
+    raise RuntimeError("DATABASE_URL or DATABASE_URL_POOLED environment variable is required")
 
 # Accept common PostgreSQL URLs from managed database providers.
 if DATABASE_URL.startswith("postgres://"):
