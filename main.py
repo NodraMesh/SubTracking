@@ -8,7 +8,7 @@ from fastapi import Depends, FastAPI, Header, HTTPException, Request
 from fastapi.responses import FileResponse
 from aiogram import Bot, Dispatcher
 from aiogram.filters import CommandStart
-from aiogram.types import Message, Update, WebAppInfo, MenuButtonWebApp
+from aiogram.types import Message, Update, WebAppInfo, MenuButtonWebApp, ReplyKeyboardRemove
 from pydantic import BaseModel, Field
 from sqlalchemy.orm import Session
 
@@ -33,7 +33,7 @@ async def start_handler(message: Message):
             web_app=WebAppInfo(url=webapp_url),
         ),
     )
-    await message.answer("Welcome to SubTrack. Use the bot menu to open the app.")
+    await message.answer("Welcome to SubTrack. Use the bot menu to open the app.", reply_markup=ReplyKeyboardRemove())
 
 
 @app.on_event("startup")
