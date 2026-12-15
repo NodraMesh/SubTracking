@@ -97,6 +97,11 @@
     }
     .footer { margin-top:22px; display:grid; gap:10px; }
     .footer .glass { padding:15px 16px; text-align:center; color:#85878e; font-size:12px; line-height:1.5; }
+    .legal-links { display:flex; justify-content:center; gap:16px; padding:2px 0; }
+    .legal-link { border:0; padding:3px 0; color:#777b84; background:none; font-size:11px; text-decoration:underline; }
+    .modal-backdrop { position:fixed; inset:0; z-index:20; display:grid; place-items:center; padding:18px; background:#000c; }
+    .legal-modal { width:100%; max-width:560px; max-height:82vh; overflow:auto; padding:22px; border:1px solid #ffffff22; border-radius:24px; background:#17181c; color:#ddd; }
+    .legal-copy { white-space:pre-line; font-size:13px; line-height:1.7; }
     .hidden { display:none !important; }
     @media (max-width:390px) {
       body { padding-left:14px; padding-right:14px; }
@@ -145,11 +150,13 @@
 
   <div class="footer">
     <div class="glass" data-i18n="trademarks">All logos and trademarks belong to their respective owners. Used for identification purposes only.</div>
-    <div class="glass">© 2026 Prokhor Yatsenko. All rights to this mini app are reserved.</div>
+    <div class="glass">© 2026 NodraTech. All rights reserved.</div>
+    <div class="legal-links"><button class="legal-link" data-legal="terms" type="button">Terms of Use</button><button class="legal-link" data-legal="privacy" type="button">Privacy Policy</button></div>
   </div>
+  <div id="legal-modal" class="modal-backdrop hidden"><article class="legal-modal"><button id="legal-close" type="button">×</button><h2 id="legal-title"></h2><div id="legal-copy" class="legal-copy"></div></article></div>
 
   <script>
-    const tg = window.Telegram?.WebApp;
+    const legalText = { terms: "SUBTRACKING — TERMS OF USE\n\nSubTracking is a free service for personal subscription tracking. It stores your Telegram ID and the subscription details you enter: service name, price, currency and renewal date. It does not process payments or provide financial services. The service is provided as available and may change or become unavailable. You remain responsible for your subscriptions and payments. You may request deletion of your data at nodracore@gmail.com.\n\nNodraTech: nodracore@gmail.com", privacy: "SUBTRACKING — PRIVACY POLICY\n\nSubTracking processes your Telegram ID and the subscription details you enter: service name, price, currency and renewal date. It does not request your name, phone number, address, bank details or card information. Data is used to identify your account and provide the service. Hosting and technical providers include Telegram, Vercel and Prisma Postgres. NodraTech does not sell user data or use it for advertising. You may request deletion by contacting nodracore@gmail.com.\n\nNodraTech: nodracore@gmail.com" };\n    document.querySelectorAll("[data-legal]").forEach(button => button.addEventListener("click", () => { const type=button.dataset.legal; document.getElementById("legal-title").textContent=type==="terms"?"Terms of Use":"Privacy Policy"; document.getElementById("legal-copy").textContent=legalText[type]; document.getElementById("legal-modal").classList.remove("hidden"); }));\n    document.getElementById("legal-close").addEventListener("click", () => document.getElementById("legal-modal").classList.add("hidden"));\n    const tg = window.Telegram?.WebApp;
     tg?.ready();
     tg?.expand();
 
