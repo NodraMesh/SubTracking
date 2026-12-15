@@ -4,8 +4,11 @@ import os
 import time
 from urllib.parse import parse_qsl
 
-from fastapi import Depends, FastAPI, Header, HTTPException
+from fastapi import Depends, FastAPI, Header, HTTPException, Request
 from fastapi.responses import FileResponse
+from aiogram import Bot, Dispatcher
+from aiogram.filters import CommandStart
+from aiogram.types import Message, Update, WebAppInfo, KeyboardButton, ReplyKeyboardMarkup
 from pydantic import BaseModel, Field
 from sqlalchemy.orm import Session
 
@@ -13,6 +16,27 @@ from db import Base, SessionLocal, engine
 from models import Subscription, User
 
 app = FastAPI(title="SubTrack API", version="0.1.0")
+telegram_dispatcher = Dispatcher()
+
+
+@telegram_dispatcher.message(CommandStart())
+async def start_handler(message: Message):
+    webapp_url = os.getenv("WEBAPP_URL")
+    if not webapp_url:
+        await message.answer("SubTrack is temporarily unavailable.")
+        return
+
+    keyboard = ReplyKeyboardMarkup(
+        keyboard=[[KeyboardButton(
+            text="My subscriptions",
+            web_app=WebAppInfo(url=webapp_url),
+        )]],
+        resize_keyboard=True,
+    )
+    await message.answer(
+        "Welcome to SubTrack. Manage your subscriptions in one place.",
+        reply_markup=keyboard,
+    )
 
 
 @app.on_event("startup")
@@ -150,3 +174,28 @@ def delete_subscription(
     db.delete(item)
     db.commit()
     return None
+
+
+
+@app.post("/telegram/webhook")
+async def telegram_webhook(
+    request: Request,
+    x_telegram_bot_api_secret_token: str = Header(default="", alias="X-Telegram-Bot-Api-Secret-Token"),
+):
+    bot_token = os.getenv("BOT_TOKEN")
+    webhook_secret = os.getenv("TELEGRAM_WEBHOOK_SECRET")
+
+    if not bot_token or not webhook_secret:
+        raise HTTPException(status_code=503, detail="Telegram webhook is not configured")
+
+    if not hmac.compare_digest(x_telegram_bot_api_secret_token, webhook_secret):
+        raise HTTPException(status_code=403, detail="Invalid webhook secret")
+
+    bot = Bot(token=bot_token)
+    try:
+        update = Update.model_validate(await request.json(), context={"bot": bot})
+        await telegram_dispatcher.feed_update(bot, update)
+    finally:
+        await bot.session.close()
+
+    return {"ok": True}
