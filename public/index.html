@@ -115,10 +115,8 @@
   </header>
 
   <div class="toolbar" aria-label="Preferences">
-    <button class="pill active" id="currency-usd" type="button" aria-label="US dollar">$</button>
-    <button class="pill" id="currency-rub" type="button" aria-label="Russian ruble">₽</button>
-    <button class="pill active" id="lang-en" type="button">EN</button>
-    <button class="pill" id="lang-ru" type="button">RU</button>
+    <button class="pill active" id="currency-toggle" type="button" aria-label="Switch currency">$</button>
+    <button class="pill active" id="language-toggle" type="button" aria-label="Switch language">EN</button>
   </div>
 
   <section class="glass form-card">
@@ -182,16 +180,14 @@
       document.querySelectorAll("[data-i18n]").forEach(el => { el.textContent = t(el.dataset.i18n); });
       document.querySelectorAll("[data-i18n-placeholder]").forEach(el => { el.placeholder = t(el.dataset.i18nPlaceholder); });
       document.getElementById("toggle-list").textContent = t(listVisible ? "hide" : "view");
-      document.getElementById("lang-en").classList.toggle("active", next === "en");
-      document.getElementById("lang-ru").classList.toggle("active", next === "ru");
+      document.getElementById("language-toggle").textContent = next.toUpperCase();
       if (listVisible) loadSubscriptions();
     }
 
     function setCurrency(next) {
       currency = next;
       document.getElementById("currency-symbol").textContent = next === "USD" ? "$" : "₽";
-      document.getElementById("currency-usd").classList.toggle("active", next === "USD");
-      document.getElementById("currency-rub").classList.toggle("active", next === "RUB");
+      document.getElementById("currency-toggle").textContent = next === "USD" ? "$" : "₽";
     }
 
     function brandFor(name) {
@@ -269,10 +265,8 @@
       document.getElementById("toggle-list").textContent = t(listVisible ? "hide" : "view");
       if (listVisible) await loadSubscriptions();
     });
-    document.getElementById("currency-usd").addEventListener("click", () => setCurrency("USD"));
-    document.getElementById("currency-rub").addEventListener("click", () => setCurrency("RUB"));
-    document.getElementById("lang-en").addEventListener("click", () => setLanguage("en"));
-    document.getElementById("lang-ru").addEventListener("click", () => setLanguage("ru"));
+    document.getElementById("currency-toggle").addEventListener("click", () => setCurrency(currency === "USD" ? "RUB" : "USD"));
+    document.getElementById("language-toggle").addEventListener("click", () => setLanguage(language === "en" ? "ru" : "en"));
   </script>
 </body>
 </html>
