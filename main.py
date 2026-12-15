@@ -8,7 +8,7 @@ from fastapi import Depends, FastAPI, Header, HTTPException, Request
 from fastapi.responses import FileResponse
 from aiogram import Bot, Dispatcher
 from aiogram.filters import CommandStart
-from aiogram.types import Message, Update, WebAppInfo, KeyboardButton, ReplyKeyboardMarkup
+from aiogram.types import Message, Update, WebAppInfo, MenuButtonWebApp
 from pydantic import BaseModel, Field
 from sqlalchemy.orm import Session
 
@@ -26,17 +26,14 @@ async def start_handler(message: Message):
         await message.answer("SubTrack is temporarily unavailable.")
         return
 
-    keyboard = ReplyKeyboardMarkup(
-        keyboard=[[KeyboardButton(
-            text="My subscriptions",
+    await message.bot.set_chat_menu_button(
+        chat_id=message.chat.id,
+        menu_button=MenuButtonWebApp(
+            text="Open SubTrack",
             web_app=WebAppInfo(url=webapp_url),
-        )]],
-        resize_keyboard=True,
+        ),
     )
-    await message.answer(
-        "Welcome to SubTrack. Manage your subscriptions in one place.",
-        reply_markup=keyboard,
-    )
+    await message.answer("Welcome to SubTrack. Use the bot menu to open the app.")
 
 
 @app.on_event("startup")
