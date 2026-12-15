@@ -4,7 +4,8 @@ import os
 import time
 from urllib.parse import parse_qsl
 
-from fastapi import Depends, FastAPI, Header, HTTPException, Query
+from fastapi import Depends, FastAPI, Header, HTTPException
+from fastapi.responses import FileResponse
 from pydantic import BaseModel, Field
 from sqlalchemy.orm import Session
 
@@ -84,7 +85,7 @@ class SubscriptionCreate(BaseModel):
 
 @app.get("/")
 def root():
-    return {"service": "SubTrack API", "status": "ok"}
+    return FileResponse("public/index.html")
 
 
 @app.get("/health")
