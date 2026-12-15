@@ -14,6 +14,11 @@ from models import Subscription, User
 app = FastAPI(title="SubTrack API", version="0.1.0")
 
 
+@app.on_event("startup")
+def initialize_database():
+    Base.metadata.create_all(bind=engine)
+
+
 def get_db():
     db = SessionLocal()
     try:
