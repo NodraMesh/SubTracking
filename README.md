@@ -2,7 +2,7 @@
 
 Telegram Mini App for tracking recurring subscriptions.
 
-Part of the NodraTech ecosystem.
+Part of the NodraMesh ecosystem.
 
 ## Stack
 
