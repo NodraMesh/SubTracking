@@ -172,8 +172,8 @@
     tg?.expand();
 
     const translations = {
-      en: { subtitle:"Manage your subscriptions", name:"Name", price:"Price", add:"Add", view:"View subscriptions", hide:"Hide subscriptions", yourSubs:"Your subscriptions", empty:"No subscriptions yet.", delete:"Delete", saved:"Subscription added.", trademarks:"All logos and trademarks belong to their respective owners. Used for identification purposes only.", invalid:"Open SubTracking from the bot's Main App button in Telegram.", termsLink:"Terms of Use", privacyLink:"Privacy Policy" },
-      ru: { subtitle:"Управляйте своими подписками", name:"Название", price:"Цена", add:"Добавить", view:"Список подписок", hide:"Скрыть подписки", yourSubs:"Ваши подписки", empty:"Подписок пока нет.", delete:"Удалить", saved:"Подписка добавлена.", trademarks:"Все логотипы и товарные знаки принадлежат их владельцам. Используются только для идентификации.", invalid:"Откройте SubTracking через кнопку Main App в Telegram.", termsLink:"Условия использования", privacyLink:"Политика конфиденциальности" }
+      en: { subtitle:"Manage your subscriptions", name:"Name", price:"Price", add:"Add", view:"View subscriptions", hide:"Hide subscriptions", yourSubs:"Your subscriptions", empty:"No subscriptions yet.", loading:"Loading subscriptions…", loadError:"Could not load subscriptions. Please try again.", delete:"Delete", saved:"Subscription added.", trademarks:"All logos and trademarks belong to their respective owners. Used for identification purposes only.", invalid:"Open SubTracking from the bot's Main App button in Telegram.", termsLink:"Terms of Use", privacyLink:"Privacy Policy" },
+      ru: { subtitle:"Управляйте своими подписками", name:"Название", price:"Цена", add:"Добавить", view:"Список подписок", hide:"Скрыть подписки", yourSubs:"Ваши подписки", empty:"Подписок пока нет.", loading:"Загружаем подписки…", loadError:"Не удалось загрузить подписки. Попробуйте ещё раз.", delete:"Удалить", saved:"Подписка добавлена.", trademarks:"Все логотипы и товарные знаки принадлежат их владельцам. Используются только для идентификации.", invalid:"Откройте SubTracking через кнопку Main App в Telegram.", termsLink:"Условия использования", privacyLink:"Политика конфиденциальности" }
     };
     let language = "en";
     let currency = "USD";
@@ -199,7 +199,7 @@
       document.querySelectorAll("[data-i18n-placeholder]").forEach(el => { el.placeholder = t(el.dataset.i18nPlaceholder); });
       document.getElementById("toggle-list").textContent = t(listVisible ? "hide" : "view");
       document.getElementById("language-toggle").textContent = next.toUpperCase();
-      if (listVisible) loadSubscriptions();
+      if (listVisible) renderSubscriptions();
     }
 
     function setCurrency(next) {
@@ -223,65 +223,117 @@
       if (has("chatgpt", "chat gpt", "openai", "чатгпт")) return '<span class="brand">' + svg('<path d="M24 5.5a9.2 9.2 0 0 1 8.8 6.5 9.2 9.2 0 0 1 7.1 13.1 9.2 9.2 0 0 1-5.5 15.4 9.2 9.2 0 0 1-15.2 0 9.2 9.2 0 0 1-5.5-15.4 9.2 9.2 0 0 1 7.1-13.1A9.2 9.2 0 0 1 24 5.5Z" fill="none" stroke="currentColor" stroke-width="3.4"/><path d="m18 13 12 7m-12 8 12-7m-12 8 0-14m12 21-12-7m12-8 0 14" stroke="currentColor" stroke-width="2.8" stroke-linecap="round"/>') + '</span>';
       return '<span class="brand">' + (name.trim().slice(0,1).toUpperCase() || "•") + '</span>';
     }
-    async function loadSubscriptions() {
+    let subscriptionsCache = null;
+    let subscriptionsRequest = null;
+
+    function renderSubscriptions() {
       const target = document.getElementById("subscription-list");
-      target.innerHTML = "";
+      if (subscriptionsCache === null) {
+        target.innerHTML = '<div class="glass empty">' + t("loading") + '</div>';
+        return;
+      }
+      if (!subscriptionsCache.length) {
+        target.innerHTML = '<div class="glass empty">' + t("empty") + '</div>';
+        return;
+      }
+
+      const fragment = document.createDocumentFragment();
+      for (const item of subscriptionsCache) {
+        const card = document.createElement("article");
+        card.className = "subscription";
+        const brand = document.createElement("div");
+        brand.className = "brand";
+        brand.innerHTML = brandFor(item.service_name);
+        const info = document.createElement("div");
+        info.className = "sub-info";
+        const name = document.createElement("div");
+        name.className = "service";
+        name.textContent = item.service_name;
+        const date = document.createElement("div");
+        date.className = "date";
+        date.textContent = new Date(item.renewal_date + "T00:00:00").toLocaleDateString(language === "ru" ? "ru-RU" : "en-GB", { day:"2-digit", month:"short" });
+        info.append(name,date);
+        const amount = document.createElement("div");
+        amount.className = "amount";
+        amount.textContent = new Intl.NumberFormat(language === "ru" ? "ru-RU" : "en-US", { style:"currency", currency:item.currency }).format(item.price);
+        const del = document.createElement("button");
+        del.className = "delete";
+        del.type = "button";
+        del.textContent = t("delete");
+        del.addEventListener("click", () => deleteSubscription(item.id, card));
+        card.append(brand,info,amount,del);
+        fragment.append(card);
+      }
+      target.replaceChildren(fragment);
+    }
+
+    async function loadSubscriptions() {
+      if (subscriptionsCache !== null) {
+        renderSubscriptions();
+        return;
+      }
+      if (subscriptionsRequest) return subscriptionsRequest;
+
+      renderSubscriptions();
+      subscriptionsRequest = request("/subscriptions")
+        .then(items => {
+          subscriptionsCache = items;
+          renderSubscriptions();
+        })
+        .catch(error => {
+          document.getElementById("subscription-list").innerHTML =
+            '<div class="glass empty">' + (error.message === "Invalid Telegram initData" ? t("invalid") : t("loadError")) + '</div>';
+        })
+        .finally(() => { subscriptionsRequest = null; });
+      return subscriptionsRequest;
+    }
+
+    async function deleteSubscription(id, card) {
+      const itemIndex = subscriptionsCache.findIndex(item => item.id === id);
+      if (itemIndex < 0) return;
+      const [removed] = subscriptionsCache.splice(itemIndex, 1);
+      card.classList.add("removing");
+      card.querySelector(".delete").disabled = true;
+      window.setTimeout(renderSubscriptions, 130);
       try {
-        const items = await request("/subscriptions");
-        if (!items.length) {
-          target.innerHTML = '<div class="glass empty">' + t("empty") + '</div>';
-          return;
-        }
-        for (const item of items) {
-          const card = document.createElement("article");
-          card.className = "subscription";
-          const brand = document.createElement("div");
-          brand.className = "brand";
-          brand.innerHTML = brandFor(item.service_name);
-          const info = document.createElement("div");
-          info.className = "sub-info";
-          const name = document.createElement("div");
-          name.className = "service";
-          name.textContent = item.service_name;
-          const date = document.createElement("div");
-          date.className = "date";
-          date.textContent = new Date(item.renewal_date + "T00:00:00").toLocaleDateString(language === "ru" ? "ru-RU" : "en-GB", { day:"2-digit", month:"short" });
-          info.append(name,date);
-          const amount = document.createElement("div");
-          amount.className = "amount";
-          amount.textContent = new Intl.NumberFormat(language === "ru" ? "ru-RU" : "en-US", { style:"currency", currency:item.currency }).format(item.price);
-          const del = document.createElement("button");
-          del.className = "delete";
-          del.type = "button";
-          del.textContent = t("delete");
-          del.addEventListener("click", async () => {
-            try { await request("/subscriptions/" + item.id, { method:"DELETE" }); await loadSubscriptions(); }
-            catch (error) { alert(error.message); }
-          });
-          card.append(brand,info,amount,del);
-          target.append(card);
-        }
+        await request("/subscriptions/" + id, { method:"DELETE" });
       } catch (error) {
-        target.innerHTML = '<div class="glass empty">' + (error.message === "Invalid Telegram initData" ? t("invalid") : error.message) + '</div>';
+        subscriptionsCache.splice(itemIndex, 0, removed);
+        renderSubscriptions();
+        alert(error.message);
       }
     }
 
     document.getElementById("subscription-form").addEventListener("submit", async event => {
       event.preventDefault();
+      const form = event.currentTarget;
+      const submit = form.querySelector('button[type="submit"]');
+      if (submit.disabled) return;
       const payload = {
         service_name:document.getElementById("service").value.trim(),
         price:Number(document.getElementById("price").value),
         currency,
         renewal_date:document.getElementById("renewal-date").value
       };
+      submit.disabled = true;
+      submit.classList.add("is-loading");
       try {
-        await request("/subscriptions", { method:"POST", body:JSON.stringify(payload) });
-        event.target.reset();
+        const result = await request("/subscriptions", { method:"POST", body:JSON.stringify(payload) });
+        const newItem = { id:result.id, service_name:payload.service_name, price:payload.price, currency:payload.currency, renewal_date:payload.renewal_date, status:"active" };
+        if (subscriptionsCache === null) subscriptionsCache = [];
+        subscriptionsCache.push(newItem);
+        subscriptionsCache.sort((left,right) => left.renewal_date.localeCompare(right.renewal_date));
+        form.reset();
         listVisible = true;
         document.getElementById("list-section").classList.remove("hidden");
         document.getElementById("toggle-list").textContent = t("hide");
-        await loadSubscriptions();
-      } catch (error) { alert(error.message); }
+        renderSubscriptions();
+      } catch (error) {
+        alert(error.message);
+      } finally {
+        submit.disabled = false;
+        submit.classList.remove("is-loading");
+      }
     });
 
     document.getElementById("toggle-list").addEventListener("click", async () => {
