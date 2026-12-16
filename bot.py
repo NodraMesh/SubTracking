@@ -25,11 +25,11 @@ async def start_handler(message: types.Message):
     await bot.set_chat_menu_button(
         chat_id=message.chat.id,
         menu_button=MenuButtonWebApp(
-            text="Open SubTrack",
+            text="Open SubTracking",
             web_app=WebAppInfo(url=WEBAPP_URL),
         ),
     )
-    await message.answer("Welcome to SubTrack. Use the bot menu to open the app.", reply_markup=ReplyKeyboardRemove())
+    await message.answer("Welcome to SubTracking. Use the bot menu to open the app.", reply_markup=ReplyKeyboardRemove())
 
 
 async def main():
