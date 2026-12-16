@@ -15,7 +15,7 @@ from sqlalchemy.orm import Session
 from db import Base, SessionLocal, engine
 from models import Subscription, User
 
-app = FastAPI(title="SubTrack API", version="0.1.0")
+app = FastAPI(title="SubTracking API", version="0.1.0")
 telegram_dispatcher = Dispatcher()
 
 
@@ -23,17 +23,17 @@ telegram_dispatcher = Dispatcher()
 async def start_handler(message: Message):
     webapp_url = os.getenv("WEBAPP_URL")
     if not webapp_url:
-        await message.answer("SubTrack is temporarily unavailable.")
+        await message.answer("SubTracking is temporarily unavailable.")
         return
 
     await message.bot.set_chat_menu_button(
         chat_id=message.chat.id,
         menu_button=MenuButtonWebApp(
-            text="Open SubTrack",
+            text="Open SubTracking",
             web_app=WebAppInfo(url=webapp_url),
         ),
     )
-    await message.answer("Welcome to SubTrack. Use the bot menu to open the app.", reply_markup=ReplyKeyboardRemove())
+    await message.answer("Welcome to SubTracking. Use the bot menu to open the app.", reply_markup=ReplyKeyboardRemove())
 
 
 @app.on_event("startup")
