@@ -96,6 +96,12 @@
     .service { font-size:18px; font-weight:750; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
     .date { color:#b3b4b8; font-size:14px; margin-top:5px; }
     .amount { font-size:17px; font-weight:750; white-space:nowrap; }
+    .subscription { transition:opacity .16s ease, transform .16s ease; }
+    .subscription.removing { opacity:0; transform:translateX(10px) scale(.985); }
+    .delete:disabled { opacity:.55; pointer-events:none; }
+    .primary:disabled { opacity:.72; cursor:wait; }
+    .primary.is-loading { filter:brightness(.92); }
+    @media (prefers-reduced-motion: reduce) { .subscription, button { transition:none !important; } }
     .delete {
       flex:none; border:1px solid rgba(225,91,91,.28); color:#f18a8d;
       background:rgba(151,47,47,.16); border-radius:16px; padding:12px 13px; font-weight:700;
