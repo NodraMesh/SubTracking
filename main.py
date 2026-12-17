@@ -23,33 +23,51 @@ app = FastAPI(title="SubTracking API", version="0.1.0")
 telegram_dispatcher = Dispatcher()
 
 
-def bot_home_keyboard() -> InlineKeyboardMarkup:
+def is_russian(language_code: str | None) -> bool:
+    return bool(language_code and language_code.lower().startswith("ru"))
+
+
+def bot_home_keyboard(russian: bool = False) -> InlineKeyboardMarkup:
     webapp_url = os.getenv("WEBAPP_URL", "")
     builder = InlineKeyboardBuilder()
     if webapp_url:
         builder.row(InlineKeyboardButton(
-            text="＋ Add subscription",
+            text="＋ Добавить подписку" if russian else "＋ Add subscription",
             web_app=WebAppInfo(url=webapp_url),
         ))
-    builder.row(InlineKeyboardButton(text="My subscriptions", callback_data="st:list"))
+    builder.row(InlineKeyboardButton(
+        text="Мои подписки" if russian else "My subscriptions",
+        callback_data="st:list",
+    ))
     return builder.as_markup()
 
 
-def bot_subscriptions_keyboard(items: list[Subscription]) -> InlineKeyboardMarkup:
+def bot_subscriptions_keyboard(items: list[Subscription], russian: bool = False) -> InlineKeyboardMarkup:
     webapp_url = os.getenv("WEBAPP_URL", "")
     builder = InlineKeyboardBuilder()
     for item in items:
         builder.row(
-            InlineKeyboardButton(text=f"✓ Paid · {item.service_name[:18]}", callback_data=f"st:paid:{item.id}"),
             InlineKeyboardButton(
-                text="Edit",
+                text=f"✓ Оплачено · {item.service_name[:14]}" if russian else f"✓ Paid · {item.service_name[:18]}",
+                callback_data=f"st:paid:{item.id}",
+            ),
+            InlineKeyboardButton(
+                text="Изменить" if russian else "Edit",
                 web_app=WebAppInfo(url=f"{webapp_url}?edit={item.id}") if webapp_url else None,
                 callback_data=None if webapp_url else f"st:edit:{item.id}",
             ),
         )
-        builder.row(InlineKeyboardButton(text=f"Delete · {item.service_name[:18]}", callback_data=f"st:delete:{item.id}"))
-    builder.row(InlineKeyboardButton(text="＋ Add subscription", web_app=WebAppInfo(url=webapp_url)) if webapp_url else InlineKeyboardButton(text="Back", callback_data="st:home"))
-    builder.row(InlineKeyboardButton(text="← Main menu", callback_data="st:home"))
+        builder.row(InlineKeyboardButton(
+            text=f"Удалить · {item.service_name[:14]}" if russian else f"Delete · {item.service_name[:18]}",
+            callback_data=f"st:delete:{item.id}",
+        ))
+    builder.row(
+        InlineKeyboardButton(
+            text="＋ Добавить подписку" if russian else "＋ Add subscription",
+            web_app=WebAppInfo(url=webapp_url),
+        ) if webapp_url else InlineKeyboardButton(text="Назад" if russian else "Back", callback_data="st:home")
+    )
+    builder.row(InlineKeyboardButton(text="← Главное меню" if russian else "← Main menu", callback_data="st:home"))
     return builder.as_markup()
 
 
@@ -71,7 +89,7 @@ def subscriptions_message(items: list[Subscription]) -> str:
         lines.append(f"{item.service_name} — {item.price:.2f} {item.currency}")
         lines.append(f"Next charge: {item.renewal_date.strftime('%d %b %Y')}")
         lines.append("")
-    return "\\n".join(lines).strip()
+    return "\n".join(lines).strip()
 
 
 async def show_subscriptions(target: Message | CallbackQuery, telegram_id: int):
@@ -81,8 +99,9 @@ async def show_subscriptions(target: Message | CallbackQuery, telegram_id: int):
         items = db.query(Subscription).filter(
             Subscription.user_id == user.id
         ).order_by(Subscription.renewal_date).all()
-        text = subscriptions_message(items)
-        markup = bot_subscriptions_keyboard(items)
+        russian = is_russian(target.from_user.language_code if isinstance(target, CallbackQuery) else target.from_user.language_code)
+        text = subscriptions_message(items, russian)
+        markup = bot_subscriptions_keyboard(items, russian)
         if isinstance(target, CallbackQuery):
             if target.message:
                 await target.message.edit_text(text, reply_markup=markup)
@@ -114,14 +133,15 @@ async def start_handler(message: Message):
             Subscription.user_id == user.id
         ).order_by(Subscription.renewal_date).limit(3).all()
         count = db.query(Subscription).filter(Subscription.user_id == user.id).count()
-        lines = ["SubTracking", "", f"You have {count} active subscription(s)."]
+        russian = is_russian(message.from_user.language_code)
+        lines = ["SubTracking", "", f"У вас подписок: {count}." if russian else f"You have {count} active subscription(s)."]
         if items:
-            lines.extend(["", "Upcoming charges:"])
+            lines.extend(["", "Ближайшие списания:" if russian else "Upcoming charges:"])
             for item in items:
-                lines.append(f"• {item.service_name} — {item.renewal_date.strftime('%d %b')}")
+                lines.append(f"• {item.service_name} — {item.renewal_date.strftime('%d.%m') if russian else item.renewal_date.strftime('%d %b')}")
         await message.answer(
-            "\\n".join(lines),
-            reply_markup=bot_home_keyboard(),
+            "\n".join(lines),
+            reply_markup=bot_home_keyboard(russian),
         )
     finally:
         db.close()
@@ -151,7 +171,7 @@ async def home_callback(callback: CallbackQuery):
             lines.extend(["", "Upcoming charges:"])
             lines.extend(f"• {item.service_name} — {item.renewal_date.strftime('%d %b')}" for item in items)
         if callback.message:
-            await callback.message.edit_text("\\n".join(lines), reply_markup=bot_home_keyboard())
+            await callback.message.edit_text("\n".join(lines), reply_markup=bot_home_keyboard())
         await callback.answer()
     finally:
         db.close()
@@ -182,13 +202,14 @@ async def paid_callback(callback: CallbackQuery):
 async def delete_prompt_callback(callback: CallbackQuery):
     subscription_id = int(callback.data.rsplit(":", 1)[1])
     builder = InlineKeyboardBuilder()
+    russian = is_russian(callback.from_user.language_code)
     builder.row(
-        InlineKeyboardButton(text="Confirm delete", callback_data=f"st:confirm:{subscription_id}"),
-        InlineKeyboardButton(text="Cancel", callback_data="st:list"),
+        InlineKeyboardButton(text="Подтвердить удаление" if russian else "Confirm delete", callback_data=f"st:confirm:{subscription_id}"),
+        InlineKeyboardButton(text="Отмена" if russian else "Cancel", callback_data="st:list"),
     )
     if callback.message:
         await callback.message.edit_text(
-            "Delete this subscription? This action cannot be undone.",
+            "Удалить подписку? Это действие нельзя отменить." if russian else "Delete this subscription? This action cannot be undone.",
             reply_markup=builder.as_markup(),
         )
     await callback.answer()
