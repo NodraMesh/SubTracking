@@ -63,16 +63,16 @@ def build_widget_state(items, russian: bool) -> str:
 
     today = date.today()
     rows = []
-    for item in items[:5]:
+    for item in items[:4]:
         days = (item.renewal_date - today).days
-        color = "orange" if days <= 5 else "yellow" if days <= 10 else "green"
+        color = "orange" if days <= 5 else "yellow" if days <= 20 else "green"
         days_label = (
-            f"{'Сегодня' if days == 0 else f'Через {days} дн.'}" if russian
-            else ("Today" if days == 0 else f"In {days} days")
+            ("Просрочено" if days == 0 else f"Просрочено на {abs(days)} дн." if days < 0 else f"Через {days} дн.") if russian
+            else ("Due today" if days == 0 else f"Overdue {abs(days)}d" if days < 0 else f"In {days} days")
         )
         rows.append({
             "id": item.id,
-            "name": item.service_name,
+            "name": item.service_name[:32],
             "price": f"{float(item.price):.2f}",
             "currency": item.currency,
             "date": item.renewal_date.strftime("%d.%m.%Y" if russian else "%d %b %Y"),
