@@ -21,6 +21,10 @@ engine = create_engine(
     DATABASE_URL,
     pool_pre_ping=True,
     pool_recycle=300,
+    pool_size=1,
+    max_overflow=0,
+    pool_timeout=5,
+    pool_use_lifo=True,
 )
 
 SessionLocal = sessionmaker(bind=engine, autoflush=False, autocommit=False)
