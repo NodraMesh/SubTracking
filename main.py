@@ -12,7 +12,7 @@ from aiogram.types import Message, Update, WebAppInfo, MenuButtonWebApp, ReplyKe
 from pydantic import BaseModel, Field
 from sqlalchemy.orm import Session
 
-from db import Base, SessionLocal, engine
+from db import SessionLocal
 from models import Subscription, User
 
 app = FastAPI(title="SubTracking API", version="0.1.0")
