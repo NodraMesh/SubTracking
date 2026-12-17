@@ -56,6 +56,10 @@
       padding:17px 0; font-size:16px;
     }
     .field input::placeholder { color:#85878e; opacity:1; }
+    .date-field { position:relative; cursor:pointer; }
+    .date-display { flex:1; min-width:0; color:#85878e; font-size:16px; }
+    .date-display.has-value { color:#f5f5f6; }
+    .date-field input[type="date"] { position:absolute; inset:0; width:100%; height:100%; padding:0; opacity:0; cursor:pointer; }
     .field select { appearance:auto; }
     .primary, .secondary {
       width:100%; min-height:62px; border-radius:17px; font-size:17px; font-weight:750;
@@ -148,10 +152,11 @@
         <span class="field-icon" id="currency-symbol">$</span>
         <input id="price" type="number" data-i18n-placeholder="price" placeholder="Price" min="0.01" step="0.01" required>
       </label>
-      <label class="field">
+      <div class="field date-field" id="date-field" role="button" tabindex="0" aria-label="Charge date">
         <span class="field-icon">▦</span>
-        <input id="renewal-date" type="date" required aria-label="Renewal date">
-      </label>
+        <span id="date-display" class="date-display" data-i18n="chargeDate">Charge date</span>
+        <input id="renewal-date" type="date" required aria-label="Charge date">
+      </div>
       <button class="primary" type="submit" data-i18n="add">Add</button>
     </form>
     <button class="secondary" id="toggle-list" type="button" data-i18n="view">View subscriptions</button>
@@ -178,8 +183,8 @@
     tg?.expand();
 
     const translations = {
-      en: { subtitle:"Manage your subscriptions", name:"Name", price:"Price", add:"Add", view:"View subscriptions", hide:"Hide subscriptions", yourSubs:"Your subscriptions", empty:"No subscriptions yet.", loading:"Loading subscriptions…", loadError:"Could not load subscriptions. Please try again.", delete:"Delete", saved:"Subscription added.", trademarks:"All logos and trademarks belong to their respective owners. Used for identification purposes only.", invalid:"Open SubTracking from the bot's Main App button in Telegram.", termsLink:"Terms of Use", privacyLink:"Privacy Policy" },
-      ru: { subtitle:"Управляйте своими подписками", name:"Название", price:"Цена", add:"Добавить", view:"Список подписок", hide:"Скрыть подписки", yourSubs:"Ваши подписки", empty:"Подписок пока нет.", loading:"Загружаем подписки…", loadError:"Не удалось загрузить подписки. Попробуйте ещё раз.", delete:"Удалить", saved:"Подписка добавлена.", trademarks:"Все логотипы и товарные знаки принадлежат их владельцам. Используются только для идентификации.", invalid:"Откройте SubTracking через кнопку Main App в Telegram.", termsLink:"Условия использования", privacyLink:"Политика конфиденциальности" }
+      en: { subtitle:"Manage your subscriptions", name:"Name", price:"Price", chargeDate:"Charge date", add:"Add", view:"View subscriptions", hide:"Hide subscriptions", yourSubs:"Your subscriptions", empty:"No subscriptions yet.", loading:"Loading subscriptions…", loadError:"Could not load subscriptions. Please try again.", delete:"Delete", saved:"Subscription added.", trademarks:"All logos and trademarks belong to their respective owners. Used for identification purposes only.", invalid:"Open SubTracking from the bot's Main App button in Telegram.", termsLink:"Terms of Use", privacyLink:"Privacy Policy" },
+      ru: { subtitle:"Управляйте своими подписками", name:"Название", price:"Цена", chargeDate:"Дата списания", add:"Добавить", view:"Список подписок", hide:"Скрыть подписки", yourSubs:"Ваши подписки", empty:"Подписок пока нет.", loading:"Загружаем подписки…", loadError:"Не удалось загрузить подписки. Попробуйте ещё раз.", delete:"Удалить", saved:"Подписка добавлена.", trademarks:"Все логотипы и товарные знаки принадлежат их владельцам. Используются только для идентификации.", invalid:"Откройте SubTracking через кнопку Main App в Telegram.", termsLink:"Условия использования", privacyLink:"Политика конфиденциальности" }
     };
     let language = "en";
     let currency = "USD";
@@ -205,8 +210,41 @@
       document.querySelectorAll("[data-i18n-placeholder]").forEach(el => { el.placeholder = t(el.dataset.i18nPlaceholder); });
       document.getElementById("toggle-list").textContent = t(listVisible ? "hide" : "view");
       document.getElementById("language-toggle").textContent = next.toUpperCase();
+      updateDateDisplay();
       if (listVisible) renderSubscriptions();
     }
+
+    const dateInput = document.getElementById("renewal-date");
+    const dateField = document.getElementById("date-field");
+    const dateDisplay = document.getElementById("date-display");
+
+    function updateDateDisplay() {
+      if (!dateInput.value) {
+        dateDisplay.textContent = t("chargeDate");
+        dateDisplay.classList.remove("has-value");
+        return;
+      }
+      const [year, month, day] = dateInput.value.split("-");
+      dateDisplay.textContent = language === "ru" ? day + "." + month + "." + year : month + "/" + day + "/" + year;
+      dateDisplay.classList.add("has-value");
+    }
+
+    function openDatePicker() {
+      if (typeof dateInput.showPicker === "function") {
+        try { dateInput.showPicker(); return; } catch (_) {}
+      }
+      dateInput.focus();
+      dateInput.click();
+    }
+
+    dateField.addEventListener("click", openDatePicker);
+    dateField.addEventListener("keydown", event => {
+      if (event.key === "Enter" || event.key === " ") {
+        event.preventDefault();
+        openDatePicker();
+      }
+    });
+    dateInput.addEventListener("change", updateDateDisplay);
 
     function setCurrency(next) {
       currency = next;
