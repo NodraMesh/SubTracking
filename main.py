@@ -19,7 +19,7 @@ from aiogram.utils.keyboard import InlineKeyboardBuilder
 from pydantic import BaseModel, Field
 from sqlalchemy.orm import Session
 
-from db import Base, SessionLocal
+from db import Base, SessionLocal, engine
 from models import BotPreference, Subscription, User
 from widget import WIDGET_HTML, build_widget_state
 
@@ -29,7 +29,7 @@ telegram_dispatcher = Dispatcher()
 
 @app.on_event("startup")
 def create_database_tables():
-    Base.metadata.create_all(bind=__import__("db").engine)
+    Base.metadata.create_all(bind=engine)
 
 
 def is_russian(language_code: str | None) -> bool:
