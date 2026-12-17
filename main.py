@@ -58,8 +58,8 @@ def bot_subscriptions_keyboard(items: list[Subscription], russian: bool = False)
 
 def subscriptions_message(items: list[Subscription], russian: bool = False) -> str:
     if not items:
-        return ("Ваши подписки\\n\\nПока здесь пусто. Добавьте первую подписку." if russian
-                else "Your subscriptions\\n\\nNothing here yet. Add your first subscription.")
+        return ("Ваши подписки\n\nПока здесь пусто. Добавьте первую подписку." if russian
+                else "Your subscriptions\n\nNothing here yet. Add your first subscription.")
     lines = ["Ваши подписки" if russian else "Your subscriptions", ""]
     for item in items:
         lines.append(f"{item.service_name} — {item.price:.2f} {item.currency}")
@@ -67,7 +67,7 @@ def subscriptions_message(items: list[Subscription], russian: bool = False) -> s
         date_format = "%d.%m.%Y" if russian else "%d %b %Y"
         lines.append(f"{label}: {item.renewal_date.strftime(date_format)}")
         lines.append("")
-    return "\\n".join(lines).strip()
+    return "\n".join(lines).strip()
 
 
 def get_bot_user(db: Session, telegram_id: int) -> User:
