@@ -160,7 +160,7 @@ async def home_callback(callback: CallbackQuery):
             lines.extend(["", "Ближайшие списания:" if russian else "Upcoming charges:"])
             lines.extend(f"• {item.service_name} — {item.renewal_date.strftime('%d.%m') if russian else item.renewal_date.strftime('%d %b')}" for item in items)
         if callback.message:
-            await callback.message.edit_text("\\n".join(lines), reply_markup=bot_home_keyboard(russian))
+            await callback.message.edit_text("\n".join(lines), reply_markup=bot_home_keyboard(russian))
         await callback.answer()
     finally:
         db.close()
