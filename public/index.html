@@ -74,7 +74,7 @@
     #subscription-list { display:grid; gap:13px; }
     .subscription {
       display:flex; align-items:center; gap:14px; padding:15px 14px; min-height:112px;
-      border-radius:25px; border:1px solid var(--card-border);
+      border-radius:25px; border:1px solid var(--card-border); touch-action:pan-y;
       background:linear-gradient(115deg,var(--card-bg),rgba(10,10,10,.72));
       box-shadow:inset 0 1px 0 rgba(255,255,255,.09),0 12px 25px #0005;
       backdrop-filter:blur(14px); -webkit-backdrop-filter:blur(14px);
@@ -226,6 +226,8 @@
       document.querySelectorAll("[data-i18n-placeholder]").forEach(el => { el.placeholder = t(el.dataset.i18nPlaceholder); });
       document.getElementById("toggle-list").textContent = t(listVisible ? "hide" : "view");
       document.getElementById("language-toggle").textContent = next.toUpperCase();
+      document.getElementById("form-submit").textContent = t(editingId !== null ? "save" : "add");
+      document.getElementById("form-cancel").textContent = t("cancel");
       updateDateDisplay();
       if (listVisible) renderSubscriptions();
     }
@@ -264,8 +266,8 @@
 
     function setCurrency(next) {
       currency = next;
-      document.getElementById("currency-symbol").textContent = next === "USD" ? "$" : "₽";
-      document.getElementById("currency-toggle").textContent = next === "USD" ? "$" : "₽";
+      document.getElementById("currency-symbol").textContent = ({USD:"$",RUB:"₽",EUR:"€"})[next] || "$";
+      document.getElementById("currency-toggle").textContent = next === "USD" ? "$" : next === "RUB" ? "₽" : "€";
     }
 
     function brandFor(name) {
