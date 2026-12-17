@@ -545,6 +545,7 @@
     });
     document.getElementById("currency-toggle").addEventListener("click", () => setCurrency(currency === "USD" ? "RUB" : "USD"));
     document.getElementById("language-toggle").addEventListener("click", () => setLanguage(language === "en" ? "ru" : "en"));
+    if (requestedEditId) loadSubscriptions();
   </script>
 </body>
 </html>
