@@ -100,7 +100,7 @@ async def show_subscriptions(target: Message | CallbackQuery, telegram_id: int):
             Subscription.user_id == user.id
         ).order_by(Subscription.renewal_date).all()
         russian = is_russian(target.from_user.language_code if isinstance(target, CallbackQuery) else target.from_user.language_code)
-        text = subscriptions_message(items, russian)
+        text = subscriptions_message(items)
         markup = bot_subscriptions_keyboard(items, russian)
         if isinstance(target, CallbackQuery):
             if target.message:
