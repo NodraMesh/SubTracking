@@ -79,9 +79,9 @@
       box-shadow:inset 0 1px 0 rgba(255,255,255,.09),0 12px 25px #0005;
       backdrop-filter:blur(14px); -webkit-backdrop-filter:blur(14px);
     }
-    .subscription:nth-child(3n+1) { --card-bg:rgba(12,91,52,.35); --card-border:rgba(38,169,104,.45); }
-    .subscription:nth-child(3n+2) { --card-bg:rgba(119,91,10,.29); --card-border:rgba(190,157,31,.42); }
-    .subscription:nth-child(3n) { --card-bg:rgba(125,62,18,.28); --card-border:rgba(188,104,42,.42); }
+    .subscription.status-green { --card-bg:rgba(12,91,52,.35); --card-border:rgba(38,169,104,.45); }
+    .subscription.status-yellow { --card-bg:rgba(119,91,10,.29); --card-border:rgba(190,157,31,.42); }
+    .subscription.status-orange { --card-bg:rgba(125,62,18,.28); --card-border:rgba(188,104,42,.42); }
     .brand {
       width:70px; height:70px; flex:none; display:grid; place-items:center; border-radius:20px;
       background:rgba(255,255,255,.075); color:#fff; font-weight:800; font-size:27px;
@@ -284,7 +284,13 @@
       const fragment = document.createDocumentFragment();
       for (const item of subscriptionsCache) {
         const card = document.createElement("article");
-        card.className = "subscription";
+        const [year, month, day] = item.renewal_date.split("-").map(Number);
+        const now = new Date();
+        const todayUtc = Date.UTC(now.getFullYear(), now.getMonth(), now.getDate());
+        const renewalUtc = Date.UTC(year, month - 1, day);
+        const daysUntilCharge = Math.round((renewalUtc - todayUtc) / 86400000);
+        const statusClass = daysUntilCharge > 20 ? "status-green" : daysUntilCharge > 5 ? "status-yellow" : "status-orange";
+        card.className = "subscription " + statusClass;
         const brand = document.createElement("div");
         brand.className = "brand";
         brand.innerHTML = brandFor(item.service_name);
