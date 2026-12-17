@@ -49,8 +49,8 @@ def bot_subscriptions_keyboard(items: list[Subscription], russian: bool = False)
         builder.row(
             InlineKeyboardButton(text=f"✓ Оплачено · {item.service_name[:14]}" if russian else f"✓ Paid · {item.service_name[:18]}", callback_data=f"st:paid:{item.id}"),
             InlineKeyboardButton(text="Изменить" if russian else "Edit", web_app=WebAppInfo(url=f"{webapp_link('edit')}&edit={item.id}")),
-            InlineKeyboardButton(text="Удалить" if russian else "Delete", callback_data=f"st:delete:{item.id}"),
         )
+        builder.row(InlineKeyboardButton(text="Удалить" if russian else "Delete", callback_data=f"st:delete:{item.id}"))
     builder.row(InlineKeyboardButton(text="＋ Добавить подписку" if russian else "＋ Add subscription", web_app=WebAppInfo(url=webapp_link("add"))))
     builder.row(InlineKeyboardButton(text="← Главное меню" if russian else "← Main menu", callback_data="st:home"))
     return builder.as_markup()
