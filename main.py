@@ -36,11 +36,6 @@ async def start_handler(message: Message):
     await message.answer("Welcome to SubTracking. Use the bot menu to open the app.", reply_markup=ReplyKeyboardRemove())
 
 
-@app.on_event("startup")
-def initialize_database():
-    Base.metadata.create_all(bind=engine)
-
-
 def get_db():
     db = SessionLocal()
     try:
@@ -121,6 +116,14 @@ def health():
     return {"status": "ok"}
 
 
+@app.middleware("http")
+async def prevent_api_cache(request: Request, call_next):
+    response = await call_next(request)
+    if request.url.path.startswith("/subscriptions"):
+        response.headers["Cache-Control"] = "no-store"
+    return response
+
+
 @app.get("/subscriptions")
 def list_subscriptions(user: User = Depends(current_user), db: Session = Depends(get_db)):
     items = db.query(Subscription).filter(Subscription.user_id == user.id).order_by(Subscription.renewal_date).all()
@@ -158,9 +161,10 @@ def create_subscription(
         renewal_date=renewal_date,
     )
     db.add(item)
+    db.flush()
+    item_id = item.id
     db.commit()
-    db.refresh(item)
-    return {"id": item.id, "status": "created"}
+    return {"id": item_id, "status": "created"}
 
 
 @app.patch("/subscriptions/{subscription_id}")
