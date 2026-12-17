@@ -19,12 +19,17 @@ from aiogram.utils.keyboard import InlineKeyboardBuilder
 from pydantic import BaseModel, Field
 from sqlalchemy.orm import Session
 
-from db import SessionLocal
+from db import Base, SessionLocal
 from models import BotPreference, Subscription, User
 from widget import WIDGET_HTML, build_widget_state
 
 app = FastAPI(title="SubTracking API", version="0.1.0")
 telegram_dispatcher = Dispatcher()
+
+
+@app.on_event("startup")
+def create_database_tables():
+    Base.metadata.create_all(bind=__import__("db").engine)
 
 
 def is_russian(language_code: str | None) -> bool:
@@ -299,21 +304,27 @@ async def start_handler(message: Message):
 async def language_callback(callback: CallbackQuery):
     language = callback.data.rsplit(":", 1)[1]
     if language not in {"ru", "en"}:
-        await callback.answer()
+        await callback.answer("Invalid language")
         return
+
+    # Acknowledge the button immediately so Telegram does not keep showing a spinner.
+    await callback.answer()
 
     db = SessionLocal()
     try:
         set_preferred_language(db, callback.from_user.id, language)
+    except Exception:
+        db.rollback()
+        raise
     finally:
         db.close()
 
     russian = language == "ru"
-    await callback.message.edit_text(
-        start_message(russian),
-        reply_markup=bot_home_keyboard(russian),
-    )
-    await callback.answer()
+    if callback.message:
+        await callback.message.edit_text(
+            start_message(russian),
+            reply_markup=bot_home_keyboard(russian),
+        )
 
 
 @telegram_dispatcher.message(Command("subscriptions"))
