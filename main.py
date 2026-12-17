@@ -127,8 +127,8 @@ async def handle_widget_query(bot_token: str, query: dict):
     chat = query.get("chat") or {}
     message_id = query.get("message_id")
     data = (query.get("data") or "").strip()
-    russian = is_russian(sender.get("language_code"))
-    response_text = "Готово" if russian else "Done"
+    russian = False
+    response_text = "Done"
 
     if not query_id or not sender.get("id") or not chat.get("id") or not message_id:
         if query_id:
@@ -139,8 +139,10 @@ async def handle_widget_query(bot_token: str, query: dict):
         return
 
     try:
-        action, raw_id = data.split(":", 1)
+        action, raw_id, *language = data.split(":")
         subscription_id = int(raw_id)
+        russian = bool(language and language[-1] == "ru")
+        response_text = "Готово" if russian else "Done"
         if action not in {"paid", "delete"}:
             raise ValueError("Unsupported action")
     except (ValueError, TypeError):
