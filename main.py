@@ -1,7 +1,10 @@
 import hashlib
+import json
 import hmac
 import os
 import time
+
+import aiohttp
 from urllib.parse import parse_qsl
 
 from fastapi import Depends, FastAPI, Header, HTTPException, Request
@@ -18,6 +21,7 @@ from sqlalchemy.orm import Session
 
 from db import SessionLocal
 from models import Subscription, User
+from widget import WIDGET_HTML, build_widget_state
 
 app = FastAPI(title="SubTracking API", version="0.1.0")
 telegram_dispatcher = Dispatcher()
@@ -70,6 +74,127 @@ def subscriptions_message(items: list[Subscription], russian: bool = False) -> s
     return "\n".join(lines).strip()
 
 
+async def telegram_api(bot_token: str, method: str, payload: dict):
+    url = f"https://api.telegram.org/bot{bot_token}/{method}"
+    timeout = aiohttp.ClientTimeout(total=12)
+    async with aiohttp.ClientSession(timeout=timeout) as session:
+        async with session.post(url, json=payload) as response:
+            result = await response.json(content_type=None)
+            if not response.ok or not result.get("ok"):
+                raise RuntimeError(f"Telegram {method} failed: {result.get('description', response.status)}")
+            return result.get("result")
+
+
+async def send_subscription_widget(bot, chat_id: int, telegram_id: int, russian: bool):
+    db = SessionLocal()
+    try:
+        user = get_bot_user(db, telegram_id)
+        items = db.query(Subscription).filter(
+            Subscription.user_id == user.id
+        ).order_by(Subscription.renewal_date).all()
+        state = build_widget_state(items, russian)
+        keyboard = {
+            "inline_keyboard": [
+                [{"text": "Открыть SubTracking" if russian else "Open SubTracking",
+                  "web_app": {"url": webapp_link("dashboard")}}],
+                [
+                    {"text": "Мои подписки" if russian else "My subscriptions",
+                     "web_app": {"url": webapp_link("list")}},
+                    {"text": "＋ Добавить" if russian else "＋ Add",
+                     "web_app": {"url": webapp_link("add")}},
+                ],
+            ]
+        }
+        token = os.getenv("BOT_TOKEN")
+        caption = "Ваши подписки · SubTracking" if russian else "Your subscriptions · SubTracking"
+        return await telegram_api(token, "sendWidget", {
+            "chat_id": chat_id,
+            "html": WIDGET_HTML,
+            "chat_data": state,
+            "allow_queries": True,
+            "caption": caption,
+            "reply_markup": keyboard,
+        })
+    finally:
+        db.close()
+
+
+async def handle_widget_query(bot_token: str, query: dict):
+    from datetime import date, timedelta
+
+    query_id = query.get("id")
+    sender = query.get("from") or {}
+    chat = query.get("chat") or {}
+    message_id = query.get("message_id")
+    data = (query.get("data") or "").strip()
+    russian = is_russian(sender.get("language_code"))
+    response_text = "Готово" if russian else "Done"
+
+    if not query_id or not sender.get("id") or not chat.get("id") or not message_id:
+        if query_id:
+            await telegram_api(bot_token, "answerWidgetQuery", {
+                "widget_query_id": query_id,
+                "data": "Invalid widget context",
+            })
+        return
+
+    try:
+        action, raw_id = data.split(":", 1)
+        subscription_id = int(raw_id)
+        if action not in {"paid", "delete"}:
+            raise ValueError("Unsupported action")
+    except (ValueError, TypeError):
+        await telegram_api(bot_token, "answerWidgetQuery", {
+            "widget_query_id": query_id,
+            "data": "Invalid action",
+        })
+        return
+
+    db = SessionLocal()
+    try:
+        user = get_bot_user(db, int(sender["id"]))
+        item = db.query(Subscription).filter(
+            Subscription.id == subscription_id,
+            Subscription.user_id == user.id,
+        ).first()
+        if item is None:
+            response_text = "Подписка не найдена" if russian else "Subscription not found"
+        else:
+            if action == "paid":
+                item.renewal_date = max(item.renewal_date, date.today()) + timedelta(days=30)
+                response_text = "Период продлён на 30 дней" if russian else "Renewed by 30 days"
+            else:
+                db.delete(item)
+                response_text = "Подписка удалена" if russian else "Subscription deleted"
+            db.commit()
+
+        items = db.query(Subscription).filter(
+            Subscription.user_id == user.id
+        ).order_by(Subscription.renewal_date).all()
+        state = build_widget_state(items, russian)
+        await telegram_api(bot_token, "editMessageWidgetData", {
+            "chat_id": chat["id"],
+            "message_id": message_id,
+            "chat_data": state,
+        })
+        await telegram_api(bot_token, "answerWidgetQuery", {
+            "widget_query_id": query_id,
+            "data": json.dumps({"message": response_text}, ensure_ascii=False),
+        })
+    except Exception:
+        db.rollback()
+        try:
+            await telegram_api(bot_token, "answerWidgetQuery", {
+                "widget_query_id": query_id,
+                "data": json.dumps({"message": "Не удалось обновить" if russian else "Update failed"}, ensure_ascii=False),
+            })
+        except Exception:
+            pass
+        raise
+    finally:
+        db.close()
+
+
 def get_bot_user(db: Session, telegram_id: int) -> User:
     user = db.query(User).filter(User.telegram_id == telegram_id).first()
     if user is None:
@@ -114,25 +239,18 @@ async def start_handler(message: Message):
             web_app=WebAppInfo(url=webapp_url),
         ),
     )
-    db = SessionLocal()
     try:
-        user = get_bot_user(db, message.from_user.id)
-        items = db.query(Subscription).filter(
-            Subscription.user_id == user.id
-        ).order_by(Subscription.renewal_date).limit(3).all()
-        count = db.query(Subscription).filter(Subscription.user_id == user.id).count()
+        await send_subscription_widget(
+            message.bot, message.chat.id, message.from_user.id,
+            is_russian(message.from_user.language_code),
+        )
+    except Exception:
         russian = is_russian(message.from_user.language_code)
-        lines = ["SubTracking", "", f"У вас подписок: {count}." if russian else f"You have {count} active subscription(s)."]
-        if items:
-            lines.extend(["", "Ближайшие списания:" if russian else "Upcoming charges:"])
-            for item in items:
-                lines.append(f"• {item.service_name} — {item.renewal_date.strftime('%d.%m') if russian else item.renewal_date.strftime('%d %b')}")
         await message.answer(
-            "\n".join(lines),
+            "Не удалось открыть виджет. Используйте приложение в меню бота." if russian
+            else "The widget is unavailable. Use the app from the bot menu.",
             reply_markup=bot_home_keyboard(russian),
         )
-    finally:
-        db.close()
 
 
 @telegram_dispatcher.message(Command("subscriptions"))
@@ -446,8 +564,12 @@ async def telegram_webhook(
 
     bot = Bot(token=bot_token)
     try:
-        update = Update.model_validate(await request.json(), context={"bot": bot})
-        await telegram_dispatcher.feed_update(bot, update)
+        payload = await request.json()
+        if isinstance(payload, dict) and isinstance(payload.get("widget_query"), dict):
+            await handle_widget_query(bot_token, payload["widget_query"])
+        else:
+            update = Update.model_validate(payload, context={"bot": bot})
+            await telegram_dispatcher.feed_update(bot, update)
     finally:
         await bot.session.close()
 
