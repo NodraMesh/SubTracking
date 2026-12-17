@@ -36,7 +36,7 @@ button.paid{background:#176b45;color:#fff}button.danger{background:#713638;color
  }
  async function act(action,id){
   if(busy)return;busy=true;status.textContent=(W.chatData&&JSON.parse(W.chatData).lang==='ru')?'Обработка…':'Updating…';
-  try{const a=await W.request(action+':'+id);if(a&&a.result){try{const r=JSON.parse(a.result);if(r.message)status.textContent=r.message;}catch(e){status.textContent=a.result;}}}
+  try{const lang=(JSON.parse(W.chatData||'{}').lang||'en');const a=await W.request(action+':'+id+':'+lang);if(a&&a.result){try{const r=JSON.parse(a.result);if(r.message)status.textContent=r.message;}catch(e){status.textContent=a.result;}}}
   catch(e){status.textContent=e.code==='RATE_LIMITED'?'Please wait': 'Could not update. Try again.';}
   finally{busy=false;}
  }
