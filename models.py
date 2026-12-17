@@ -30,3 +30,11 @@ class Subscription(Base):
     status: Mapped[str] = mapped_column(String(20), default="active")
 
     user: Mapped["User"] = relationship(back_populates="subscriptions")
+
+
+
+class BotPreference(Base):
+    __tablename__ = "bot_preferences"
+
+    telegram_id: Mapped[int] = mapped_column(BigInteger, primary_key=True)
+    language: Mapped[str] = mapped_column(String(2), default="en")
