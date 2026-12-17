@@ -208,7 +208,8 @@
       en: { subtitle:"Manage your subscriptions", name:"Name", price:"Price", chargeDate:"Charge date", add:"Add", save:"Save changes", cancel:"Cancel", view:"View subscriptions", hide:"Hide subscriptions", yourSubs:"Your subscriptions", listHint:"Paid — extends the period by 1 month · Swipe right to delete", empty:"No subscriptions yet.", loading:"Loading subscriptions…", loadError:"Could not load subscriptions. Please try again.", paid:"Paid", edit:"Edit", confirmDeleteTitle:"Delete subscription?", confirmDeleteText:"This subscription will be permanently removed from your list.", confirmDelete:"Delete", cancelDelete:"Keep it", paidError:"Could not update the charge date.", editError:"Could not save changes.", saved:"Subscription added.", trademarks:"All logos and trademarks belong to their respective owners. Used for identification purposes only.", invalid:"Open SubTracking from the bot's Main App button in Telegram.", termsLink:"Terms of Use", privacyLink:"Privacy Policy" },
       ru: { subtitle:"Управляйте своими подписками", name:"Название", price:"Цена", chargeDate:"Дата списания", add:"Добавить", save:"Сохранить", cancel:"Отмена", view:"Список подписок", hide:"Скрыть подписки", yourSubs:"Ваши подписки", listHint:"Оплачено — продлевает период на 1 месяц · Для удаления — свайп вправо", empty:"Подписок пока нет.", loading:"Загружаем подписки…", loadError:"Не удалось загрузить подписки. Попробуйте ещё раз.", paid:"Оплачено", edit:"Редактировать", confirmDeleteTitle:"Удалить подписку?", confirmDeleteText:"Подписка будет безвозвратно удалена из вашего списка.", confirmDelete:"Удалить", cancelDelete:"Оставить", paidError:"Не удалось обновить дату списания.", editError:"Не удалось сохранить изменения.", saved:"Подписка добавлена.", trademarks:"Все логотипы и товарные знаки принадлежат их владельцам. Используются только для идентификации.", invalid:"Откройте SubTracking через кнопку Main App в Telegram.", termsLink:"Условия использования", privacyLink:"Политика конфиденциальности" }
     };
-    let language = "en";
+    const telegramLanguage = tg?.initDataUnsafe?.user?.language_code || "en";
+    let language = telegramLanguage.toLowerCase().startsWith("ru") ? "ru" : "en";
     let currency = "USD";
     let listVisible = false;
 
@@ -545,7 +546,19 @@
     });
     document.getElementById("currency-toggle").addEventListener("click", () => setCurrency(currency === "USD" ? "RUB" : "USD"));
     document.getElementById("language-toggle").addEventListener("click", () => setLanguage(language === "en" ? "ru" : "en"));
-    if (requestedEditId) loadSubscriptions();
+
+    setLanguage(language);
+    const launchView = new URLSearchParams(window.location.search).get("view");
+    if (launchView === "list") {
+      listVisible = true;
+      document.getElementById("list-section").classList.remove("hidden");
+      document.getElementById("toggle-list").textContent = t("hide");
+      loadSubscriptions();
+    } else if (launchView === "add") {
+      document.getElementById("service").focus({ preventScroll:true });
+    } else if (requestedEditId) {
+      loadSubscriptions();
+    }
   </script>
 </body>
 </html>
