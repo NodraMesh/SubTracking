@@ -300,6 +300,17 @@
 
     let pendingDeleteId = null;
     let editingId = null;
+    const requestedEditId = Number(new URLSearchParams(window.location.search).get("edit"));
+    let requestedEditHandled = false;
+
+    function openRequestedEdit() {
+      if (requestedEditHandled || !requestedEditId || !Array.isArray(subscriptionsCache)) return;
+      const item = subscriptionsCache.find(entry => entry.id === requestedEditId);
+      if (item) {
+        requestedEditHandled = true;
+        beginEdit(item);
+      }
+    }
 
     function renderSubscriptions() {
       const target = document.getElementById("subscription-list");
@@ -465,6 +476,7 @@
     async function loadSubscriptions() {
       if (subscriptionsCache !== null) {
         renderSubscriptions();
+        openRequestedEdit();
         return;
       }
       if (subscriptionsRequest) return subscriptionsRequest;
@@ -474,6 +486,7 @@
         .then(items => {
           subscriptionsCache = items;
           renderSubscriptions();
+          openRequestedEdit();
         })
         .catch(error => {
           document.getElementById("subscription-list").innerHTML =
