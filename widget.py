@@ -12,9 +12,9 @@ WIDGET_HTML = r"""
 button{border:0;border-radius:10px;padding:8px 10px;font:600 13px system-ui;background:var(--tg-theme-button-color);color:var(--tg-theme-button-text-color)}
 button.secondary{background:var(--tg-theme-bg-color);color:var(--tg-theme-text-color);border:1px solid var(--tg-theme-section-separator-color)}
 button.paid{background:#176b45;color:#fff}button.danger{background:#713638;color:#fff}
-.green{border-color:#247653;background:color-mix(in srgb,#176b45 14%,var(--tg-theme-secondary-bg-color))}
-.yellow{border-color:#8c7624;background:color-mix(in srgb,#a58a20 14%,var(--tg-theme-secondary-bg-color))}
-.orange{border-color:#94552b;background:color-mix(in srgb,#a95422 14%,var(--tg-theme-secondary-bg-color))}
+.green{border-color:#247653;background:rgba(23,107,69,.15)}
+.yellow{border-color:#8c7624;background:rgba(165,138,32,.15)}
+.orange{border-color:#94552b;background:rgba(169,84,34,.15)}
 #status{min-height:14px;color:var(--tg-theme-hint-color);font-size:11px;text-align:center}
 </style>
 <div id="app">
