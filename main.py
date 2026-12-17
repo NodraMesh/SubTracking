@@ -206,23 +206,17 @@ def get_bot_user(db: Session, telegram_id: int) -> User:
 
 
 async def show_subscriptions(target: Message | CallbackQuery, telegram_id: int):
-    db = SessionLocal()
-    try:
-        user = get_bot_user(db, telegram_id)
-        items = db.query(Subscription).filter(
-            Subscription.user_id == user.id
-        ).order_by(Subscription.renewal_date).all()
-        russian = is_russian(target.from_user.language_code if isinstance(target, CallbackQuery) else target.from_user.language_code)
-        text = subscriptions_message(items, russian)
-        markup = bot_subscriptions_keyboard(items, russian)
-        if isinstance(target, CallbackQuery):
-            if target.message:
-                await target.message.edit_text(text, reply_markup=markup)
-            await target.answer()
-        else:
-            await target.answer(text, reply_markup=markup)
-    finally:
-        db.close()
+    russian = is_russian(target.from_user.language_code)
+    if isinstance(target, CallbackQuery):
+        if target.message:
+            await send_subscription_widget(
+                target.bot, target.message.chat.id, telegram_id, russian
+            )
+        await target.answer()
+    else:
+        await send_subscription_widget(
+            target.bot, target.chat.id, telegram_id, russian
+        )
 
 
 @telegram_dispatcher.message(CommandStart())
