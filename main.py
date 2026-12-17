@@ -175,7 +175,6 @@ async def paid_callback(callback: CallbackQuery):
         db.commit()
     finally:
         db.close()
-    await callback.answer("Marked as paid. +30 days")
     await show_subscriptions(callback, callback.from_user.id)
 
 
@@ -210,7 +209,6 @@ async def delete_confirm_callback(callback: CallbackQuery):
             db.commit()
     finally:
         db.close()
-    await callback.answer("Subscription deleted.")
     await show_subscriptions(callback, callback.from_user.id)
 
 
