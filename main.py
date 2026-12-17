@@ -20,7 +20,7 @@ from pydantic import BaseModel, Field
 from sqlalchemy.orm import Session
 
 from db import SessionLocal
-from models import Subscription, User
+from models import BotPreference, Subscription, User
 from widget import WIDGET_HTML, build_widget_state
 
 app = FastAPI(title="SubTracking API", version="0.1.0")
@@ -39,12 +39,57 @@ def webapp_link(view: str) -> str:
 
 def bot_home_keyboard(russian: bool = False) -> InlineKeyboardMarkup:
     builder = InlineKeyboardBuilder()
-    builder.row(InlineKeyboardButton(text="Открыть SubTracking" if russian else "Open SubTracking", web_app=WebAppInfo(url=webapp_link("dashboard"))))
-    builder.row(
-        InlineKeyboardButton(text="Мои подписки" if russian else "My subscriptions", web_app=WebAppInfo(url=webapp_link("list"))),
-        InlineKeyboardButton(text="＋ Добавить" if russian else "＋ Add", web_app=WebAppInfo(url=webapp_link("add"))),
-    )
+    builder.row(InlineKeyboardButton(
+        text="Открыть SubTracking" if russian else "Open SubTracking",
+        web_app=WebAppInfo(url=webapp_link("dashboard")),
+    ))
+    builder.row(InlineKeyboardButton(
+        text="Мои подписки" if russian else "My subscriptions",
+        web_app=WebAppInfo(url=webapp_link("list")),
+    ))
     return builder.as_markup()
+
+
+def language_keyboard() -> InlineKeyboardMarkup:
+    return InlineKeyboardMarkup(inline_keyboard=[[
+        InlineKeyboardButton(text="Русский", callback_data="st:language:ru"),
+        InlineKeyboardButton(text="English", callback_data="st:language:en"),
+    ]])
+
+
+def get_preferred_language(db: Session, telegram_id: int, fallback: bool = False) -> bool:
+    preference = db.query(BotPreference).filter(
+        BotPreference.telegram_id == telegram_id
+    ).first()
+    return preference.language == "ru" if preference else fallback
+
+
+def set_preferred_language(db: Session, telegram_id: int, language: str) -> None:
+    preference = db.query(BotPreference).filter(
+        BotPreference.telegram_id == telegram_id
+    ).first()
+    if preference is None:
+        preference = BotPreference(telegram_id=telegram_id, language=language)
+        db.add(preference)
+    else:
+        preference.language = language
+    db.commit()
+
+
+def start_message(russian: bool) -> str:
+    if russian:
+        return (
+            "SubTracking\n\n"
+            "Интерактивный виджет приложения Telegram находится в разработке. "
+            "Пока вы можете пользоваться SubTracking через Mini App.\n\n"
+            "Выберите нужный раздел:"
+        )
+    return (
+        "SubTracking\n\n"
+        "The Telegram app widget is currently in development. "
+        "In the meantime, you can use SubTracking through the Mini App.\n\n"
+        "Choose where to go:"
+    )
 
 
 def bot_subscriptions_keyboard(items: list[Subscription], russian: bool = False) -> InlineKeyboardMarkup:
@@ -208,17 +253,26 @@ def get_bot_user(db: Session, telegram_id: int) -> User:
 
 
 async def show_subscriptions(target: Message | CallbackQuery, telegram_id: int):
-    russian = is_russian(target.from_user.language_code)
+    db = SessionLocal()
+    try:
+        russian = get_preferred_language(
+            db, telegram_id,
+            is_russian(target.from_user.language_code),
+        )
+        user = get_bot_user(db, telegram_id)
+        items = db.query(Subscription).filter(
+            Subscription.user_id == user.id
+        ).order_by(Subscription.renewal_date).all()
+        text = subscriptions_message(items, russian)
+    finally:
+        db.close()
+
     if isinstance(target, CallbackQuery):
         if target.message:
-            await send_subscription_widget(
-                target.bot, target.message.chat.id, telegram_id, russian
-            )
+            await target.message.answer(text, reply_markup=bot_home_keyboard(russian))
         await target.answer()
     else:
-        await send_subscription_widget(
-            target.bot, target.chat.id, telegram_id, russian
-        )
+        await target.answer(text, reply_markup=bot_home_keyboard(russian))
 
 
 @telegram_dispatcher.message(CommandStart())
@@ -231,23 +285,35 @@ async def start_handler(message: Message):
     await message.bot.set_chat_menu_button(
         chat_id=message.chat.id,
         menu_button=MenuButtonWebApp(
-            text="Open SubTracking",
+            text="SubTracking",
             web_app=WebAppInfo(url=webapp_url),
         ),
     )
+    await message.answer(
+        "Выберите язык / Choose your language:",
+        reply_markup=language_keyboard(),
+    )
+
+
+@telegram_dispatcher.callback_query(F.data.startswith("st:language:"))
+async def language_callback(callback: CallbackQuery):
+    language = callback.data.rsplit(":", 1)[1]
+    if language not in {"ru", "en"}:
+        await callback.answer()
+        return
+
+    db = SessionLocal()
     try:
-        await send_subscription_widget(
-            message.bot, message.chat.id, message.from_user.id,
-            is_russian(message.from_user.language_code),
-        )
-    except Exception as exc:
-        print(f"SubTracking widget send failed: {type(exc).__name__}: {exc}", flush=True)
-        russian = is_russian(message.from_user.language_code)
-        await message.answer(
-            "Не удалось открыть виджет. Используйте приложение в меню бота." if russian
-            else "The widget is unavailable. Use the app from the bot menu.",
-            reply_markup=bot_home_keyboard(russian),
-        )
+        set_preferred_language(db, callback.from_user.id, language)
+    finally:
+        db.close()
+
+    russian = language == "ru"
+    await callback.message.edit_text(
+        start_message(russian),
+        reply_markup=bot_home_keyboard(russian),
+    )
+    await callback.answer()
 
 
 @telegram_dispatcher.message(Command("subscriptions"))
@@ -269,7 +335,10 @@ async def home_callback(callback: CallbackQuery):
         items = db.query(Subscription).filter(
             Subscription.user_id == user.id
         ).order_by(Subscription.renewal_date).limit(3).all()
-        russian = is_russian(callback.from_user.language_code)
+        russian = get_preferred_language(
+            db, callback.from_user.id,
+            is_russian(callback.from_user.language_code),
+        )
         lines = ["SubTracking", "", f"Активных подписок: {count}." if russian else f"You have {count} active subscription(s)."]
         if items:
             lines.extend(["", "Ближайшие списания:" if russian else "Upcoming charges:"])
