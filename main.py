@@ -80,17 +80,6 @@ def get_bot_user(db: Session, telegram_id: int) -> User:
     return user
 
 
-def subscriptions_message(items: list[Subscription]) -> str:
-    if not items:
-        return "Your subscriptions\n\nYou have no subscriptions yet. Add your first one below."
-    lines = ["Your subscriptions", ""]
-    for item in items:
-        lines.append(f"{item.service_name} — {item.price:.2f} {item.currency}")
-        lines.append(f"Next charge: {item.renewal_date.strftime('%d %b %Y')}")
-        lines.append("")
-    return "\n".join(lines).strip()
-
-
 async def show_subscriptions(target: Message | CallbackQuery, telegram_id: int):
     db = SessionLocal()
     try:
