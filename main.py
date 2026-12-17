@@ -6,9 +6,13 @@ from urllib.parse import parse_qsl
 
 from fastapi import Depends, FastAPI, Header, HTTPException, Request
 from fastapi.responses import FileResponse
-from aiogram import Bot, Dispatcher
-from aiogram.filters import CommandStart
-from aiogram.types import Message, Update, WebAppInfo, MenuButtonWebApp, ReplyKeyboardRemove
+from aiogram import Bot, Dispatcher, F
+from aiogram.filters import Command, CommandStart
+from aiogram.types import (
+    CallbackQuery, InlineKeyboardButton, InlineKeyboardMarkup, Message, Update,
+    WebAppInfo, MenuButtonWebApp, ReplyKeyboardRemove,
+)
+from aiogram.utils.keyboard import InlineKeyboardBuilder
 from pydantic import BaseModel, Field
 from sqlalchemy.orm import Session
 
@@ -17,6 +21,76 @@ from models import Subscription, User
 
 app = FastAPI(title="SubTracking API", version="0.1.0")
 telegram_dispatcher = Dispatcher()
+
+
+def bot_home_keyboard() -> InlineKeyboardMarkup:
+    webapp_url = os.getenv("WEBAPP_URL", "")
+    builder = InlineKeyboardBuilder()
+    if webapp_url:
+        builder.row(InlineKeyboardButton(
+            text="＋ Add subscription",
+            web_app=WebAppInfo(url=webapp_url),
+        ))
+    builder.row(InlineKeyboardButton(text="My subscriptions", callback_data="st:list"))
+    return builder.as_markup()
+
+
+def bot_subscriptions_keyboard(items: list[Subscription]) -> InlineKeyboardMarkup:
+    webapp_url = os.getenv("WEBAPP_URL", "")
+    builder = InlineKeyboardBuilder()
+    for item in items:
+        builder.row(
+            InlineKeyboardButton(text=f"✓ Paid · {item.service_name[:18]}", callback_data=f"st:paid:{item.id}"),
+            InlineKeyboardButton(
+                text="Edit",
+                web_app=WebAppInfo(url=f"{webapp_url}?edit={item.id}") if webapp_url else None,
+                callback_data=None if webapp_url else f"st:edit:{item.id}",
+            ),
+        )
+        builder.row(InlineKeyboardButton(text=f"Delete · {item.service_name[:18]}", callback_data=f"st:delete:{item.id}"))
+    builder.row(InlineKeyboardButton(text="＋ Add subscription", web_app=WebAppInfo(url=webapp_url)) if webapp_url else InlineKeyboardButton(text="Back", callback_data="st:home"))
+    builder.row(InlineKeyboardButton(text="← Main menu", callback_data="st:home"))
+    return builder.as_markup()
+
+
+def get_bot_user(db: Session, telegram_id: int) -> User:
+    user = db.query(User).filter(User.telegram_id == telegram_id).first()
+    if user is None:
+        user = User(telegram_id=telegram_id)
+        db.add(user)
+        db.commit()
+        db.refresh(user)
+    return user
+
+
+def subscriptions_message(items: list[Subscription]) -> str:
+    if not items:
+        return "Your subscriptions\n\nYou have no subscriptions yet. Add your first one below."
+    lines = ["Your subscriptions", ""]
+    for item in items:
+        lines.append(f"{item.service_name} — {item.price:.2f} {item.currency}")
+        lines.append(f"Next charge: {item.renewal_date.strftime('%d %b %Y')}")
+        lines.append("")
+    return "\\n".join(lines).strip()
+
+
+async def show_subscriptions(target: Message | CallbackQuery, telegram_id: int):
+    db = SessionLocal()
+    try:
+        user = get_bot_user(db, telegram_id)
+        items = db.query(Subscription).filter(
+            Subscription.user_id == user.id
+        ).order_by(Subscription.renewal_date).all()
+        text = subscriptions_message(items)
+        markup = bot_subscriptions_keyboard(items)
+        if isinstance(target, CallbackQuery):
+            if target.message:
+                await target.message.edit_text(text, reply_markup=markup)
+            await target.answer()
+        else:
+            await target.answer(text, reply_markup=markup)
+    finally:
+        db.close()
 
 
 @telegram_dispatcher.message(CommandStart())
@@ -33,7 +107,111 @@ async def start_handler(message: Message):
             web_app=WebAppInfo(url=webapp_url),
         ),
     )
-    await message.answer("Welcome to SubTracking. Use the bot menu to open the app.", reply_markup=ReplyKeyboardRemove())
+    db = SessionLocal()
+    try:
+        user = get_bot_user(db, message.from_user.id)
+        items = db.query(Subscription).filter(
+            Subscription.user_id == user.id
+        ).order_by(Subscription.renewal_date).limit(3).all()
+        count = db.query(Subscription).filter(Subscription.user_id == user.id).count()
+        lines = ["SubTracking", "", f"You have {count} active subscription(s)."]
+        if items:
+            lines.extend(["", "Upcoming charges:"])
+            for item in items:
+                lines.append(f"• {item.service_name} — {item.renewal_date.strftime('%d %b')}")
+        await message.answer(
+            "\\n".join(lines),
+            reply_markup=bot_home_keyboard(),
+        )
+    finally:
+        db.close()
+
+
+@telegram_dispatcher.message(Command("subscriptions"))
+async def subscriptions_command(message: Message):
+    await show_subscriptions(message, message.from_user.id)
+
+
+@telegram_dispatcher.callback_query(F.data == "st:list")
+async def subscriptions_callback(callback: CallbackQuery):
+    await show_subscriptions(callback, callback.from_user.id)
+
+
+@telegram_dispatcher.callback_query(F.data == "st:home")
+async def home_callback(callback: CallbackQuery):
+    db = SessionLocal()
+    try:
+        user = get_bot_user(db, callback.from_user.id)
+        count = db.query(Subscription).filter(Subscription.user_id == user.id).count()
+        items = db.query(Subscription).filter(
+            Subscription.user_id == user.id
+        ).order_by(Subscription.renewal_date).limit(3).all()
+        lines = ["SubTracking", "", f"You have {count} active subscription(s)."]
+        if items:
+            lines.extend(["", "Upcoming charges:"])
+            lines.extend(f"• {item.service_name} — {item.renewal_date.strftime('%d %b')}" for item in items)
+        if callback.message:
+            await callback.message.edit_text("\\n".join(lines), reply_markup=bot_home_keyboard())
+        await callback.answer()
+    finally:
+        db.close()
+
+
+@telegram_dispatcher.callback_query(F.data.startswith("st:paid:"))
+async def paid_callback(callback: CallbackQuery):
+    subscription_id = int(callback.data.rsplit(":", 1)[1])
+    from datetime import date, timedelta
+    db = SessionLocal()
+    try:
+        user = get_bot_user(db, callback.from_user.id)
+        item = db.query(Subscription).filter(
+            Subscription.id == subscription_id,
+            Subscription.user_id == user.id,
+        ).first()
+        if item is None:
+            await callback.answer("Subscription not found.", show_alert=True)
+            return
+        item.renewal_date = max(item.renewal_date, date.today()) + timedelta(days=30)
+        db.commit()
+    finally:
+        db.close()
+    await callback.answer("Marked as paid. +30 days")
+    await show_subscriptions(callback, callback.from_user.id)
+
+
+@telegram_dispatcher.callback_query(F.data.startswith("st:delete:"))
+async def delete_prompt_callback(callback: CallbackQuery):
+    subscription_id = int(callback.data.rsplit(":", 1)[1])
+    builder = InlineKeyboardBuilder()
+    builder.row(
+        InlineKeyboardButton(text="Confirm delete", callback_data=f"st:confirm:{subscription_id}"),
+        InlineKeyboardButton(text="Cancel", callback_data="st:list"),
+    )
+    if callback.message:
+        await callback.message.edit_text(
+            "Delete this subscription? This action cannot be undone.",
+            reply_markup=builder.as_markup(),
+        )
+    await callback.answer()
+
+
+@telegram_dispatcher.callback_query(F.data.startswith("st:confirm:"))
+async def delete_confirm_callback(callback: CallbackQuery):
+    subscription_id = int(callback.data.rsplit(":", 1)[1])
+    db = SessionLocal()
+    try:
+        user = get_bot_user(db, callback.from_user.id)
+        item = db.query(Subscription).filter(
+            Subscription.id == subscription_id,
+            Subscription.user_id == user.id,
+        ).first()
+        if item is not None:
+            db.delete(item)
+            db.commit()
+    finally:
+        db.close()
+    await callback.answer("Subscription deleted.")
+    await show_subscriptions(callback, callback.from_user.id)
 
 
 def get_db():
