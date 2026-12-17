@@ -10,6 +10,7 @@ from urllib.parse import parse_qsl
 from fastapi import Depends, FastAPI, Header, HTTPException, Request
 from fastapi.responses import FileResponse
 from aiogram import Bot, Dispatcher, F
+from aiogram.exceptions import TelegramBadRequest
 from aiogram.filters import Command, CommandStart
 from aiogram.types import (
     CallbackQuery, InlineKeyboardButton, InlineKeyboardMarkup, Message, Update,
@@ -304,11 +305,7 @@ async def start_handler(message: Message):
 async def language_callback(callback: CallbackQuery):
     language = callback.data.rsplit(":", 1)[1]
     if language not in {"ru", "en"}:
-        await callback.answer("Invalid language")
         return
-
-    # Acknowledge the button immediately so Telegram does not keep showing a spinner.
-    await callback.answer()
 
     db = SessionLocal()
     try:
@@ -645,6 +642,19 @@ async def telegram_webhook(
         if isinstance(payload, dict) and isinstance(payload.get("widget_query"), dict):
             await handle_widget_query(bot_token, payload["widget_query"])
         else:
+            callback_query = payload.get("callback_query") if isinstance(payload, dict) else None
+            if (
+                isinstance(callback_query, dict)
+                and str(callback_query.get("data", "")).startswith("st:language:")
+                and callback_query.get("id")
+            ):
+                try:
+                    await bot.answer_callback_query(callback_query_id=callback_query["id"])
+                except TelegramBadRequest as exc:
+                    error_text = str(exc).lower()
+                    if "query is too old" not in error_text and "query id is invalid" not in error_text:
+                        raise
+
             update = Update.model_validate(payload, context={"bot": bot})
             await telegram_dispatcher.feed_update(bot, update)
     finally:
