@@ -76,6 +76,7 @@
     #subscription-list { display:grid; gap:13px; }
     .subscription {
       display:flex; align-items:center; gap:14px; padding:15px 14px; min-height:112px;
+      content-visibility:auto; contain-intrinsic-size:112px;
       border-radius:25px; border:1px solid var(--card-border); touch-action:pan-y;
       background:linear-gradient(115deg,var(--card-bg),rgba(10,10,10,.72));
       box-shadow:inset 0 1px 0 rgba(255,255,255,.09),0 12px 25px #0005;
@@ -216,7 +217,11 @@
     const apiHeaders = () => ({ "Content-Type":"application/json", "X-Telegram-Init-Data":initData() });
 
     async function request(path, options = {}) {
-      const response = await fetch(path, { ...options, headers:{ ...apiHeaders(), ...(options.headers || {}) } });
+      const response = await fetch(path, {
+        ...options,
+        cache: "no-store",
+        headers:{ ...apiHeaders(), ...(options.headers || {}) }
+      });
       if (!response.ok) {
         const body = await response.json().catch(() => ({}));
         throw new Error(body.detail || "Request failed");
@@ -476,22 +481,6 @@
         })
         .finally(() => { subscriptionsRequest = null; });
       return subscriptionsRequest;
-    }
-
-    async function deleteSubscription(id, card) {
-      const itemIndex = subscriptionsCache.findIndex(item => item.id === id);
-      if (itemIndex < 0) return;
-      const [removed] = subscriptionsCache.splice(itemIndex, 1);
-      card.classList.add("removing");
-      card.querySelector(".delete").disabled = true;
-      window.setTimeout(renderSubscriptions, 130);
-      try {
-        await request("/subscriptions/" + id, { method:"DELETE" });
-      } catch (error) {
-        subscriptionsCache.splice(itemIndex, 0, removed);
-        renderSubscriptions();
-        alert(error.message);
-      }
     }
 
     document.getElementById("subscription-form").addEventListener("submit", async event => {
