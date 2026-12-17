@@ -72,6 +72,7 @@
     #list-section { margin-top:24px; }
     .list-heading { display:flex; align-items:center; justify-content:space-between; margin:0 3px 14px; }
     .list-heading h2 { font-size:21px; margin:0; letter-spacing:-.5px; }
+    .list-hint { margin:-7px 3px 14px; color:var(--muted); font-size:12px; line-height:1.5; }
     #subscription-list { display:grid; gap:13px; }
     .subscription {
       display:flex; align-items:center; gap:14px; padding:15px 14px; min-height:112px;
@@ -173,6 +174,7 @@
 
   <section id="list-section" class="hidden">
     <div class="list-heading"><h2 data-i18n="yourSubs">Your subscriptions</h2></div>
+    <p class="list-hint" data-i18n="listHint">Paid — extends the period by 1 month · Swipe right to delete</p>
     <div id="subscription-list"></div>
   </section>
 
@@ -202,8 +204,8 @@
     tg?.expand();
 
     const translations = {
-      en: { subtitle:"Manage your subscriptions", name:"Name", price:"Price", chargeDate:"Charge date", add:"Add", save:"Save changes", cancel:"Cancel", view:"View subscriptions", hide:"Hide subscriptions", yourSubs:"Your subscriptions", empty:"No subscriptions yet.", loading:"Loading subscriptions…", loadError:"Could not load subscriptions. Please try again.", paid:"Paid", edit:"Edit", confirmDeleteTitle:"Delete subscription?", confirmDeleteText:"This subscription will be permanently removed from your list.", confirmDelete:"Delete", cancelDelete:"Keep it", paidError:"Could not update the charge date.", editError:"Could not save changes.", saved:"Subscription added.", trademarks:"All logos and trademarks belong to their respective owners. Used for identification purposes only.", invalid:"Open SubTracking from the bot's Main App button in Telegram.", termsLink:"Terms of Use", privacyLink:"Privacy Policy" },
-      ru: { subtitle:"Управляйте своими подписками", name:"Название", price:"Цена", chargeDate:"Дата списания", add:"Добавить", save:"Сохранить", cancel:"Отмена", view:"Список подписок", hide:"Скрыть подписки", yourSubs:"Ваши подписки", empty:"Подписок пока нет.", loading:"Загружаем подписки…", loadError:"Не удалось загрузить подписки. Попробуйте ещё раз.", paid:"Оплачено", edit:"Редактировать", confirmDeleteTitle:"Удалить подписку?", confirmDeleteText:"Подписка будет безвозвратно удалена из вашего списка.", confirmDelete:"Удалить", cancelDelete:"Оставить", paidError:"Не удалось обновить дату списания.", editError:"Не удалось сохранить изменения.", saved:"Подписка добавлена.", trademarks:"Все логотипы и товарные знаки принадлежат их владельцам. Используются только для идентификации.", invalid:"Откройте SubTracking через кнопку Main App в Telegram.", termsLink:"Условия использования", privacyLink:"Политика конфиденциальности" }
+      en: { subtitle:"Manage your subscriptions", name:"Name", price:"Price", chargeDate:"Charge date", add:"Add", save:"Save changes", cancel:"Cancel", view:"View subscriptions", hide:"Hide subscriptions", yourSubs:"Your subscriptions", listHint:"Paid — extends the period by 1 month · Swipe right to delete", empty:"No subscriptions yet.", loading:"Loading subscriptions…", loadError:"Could not load subscriptions. Please try again.", paid:"Paid", edit:"Edit", confirmDeleteTitle:"Delete subscription?", confirmDeleteText:"This subscription will be permanently removed from your list.", confirmDelete:"Delete", cancelDelete:"Keep it", paidError:"Could not update the charge date.", editError:"Could not save changes.", saved:"Subscription added.", trademarks:"All logos and trademarks belong to their respective owners. Used for identification purposes only.", invalid:"Open SubTracking from the bot's Main App button in Telegram.", termsLink:"Terms of Use", privacyLink:"Privacy Policy" },
+      ru: { subtitle:"Управляйте своими подписками", name:"Название", price:"Цена", chargeDate:"Дата списания", add:"Добавить", save:"Сохранить", cancel:"Отмена", view:"Список подписок", hide:"Скрыть подписки", yourSubs:"Ваши подписки", listHint:"Оплачено — продлевает период на 1 месяц · Для удаления — свайп вправо", empty:"Подписок пока нет.", loading:"Загружаем подписки…", loadError:"Не удалось загрузить подписки. Попробуйте ещё раз.", paid:"Оплачено", edit:"Редактировать", confirmDeleteTitle:"Удалить подписку?", confirmDeleteText:"Подписка будет безвозвратно удалена из вашего списка.", confirmDelete:"Удалить", cancelDelete:"Оставить", paidError:"Не удалось обновить дату списания.", editError:"Не удалось сохранить изменения.", saved:"Подписка добавлена.", trademarks:"Все логотипы и товарные знаки принадлежат их владельцам. Используются только для идентификации.", invalid:"Откройте SubTracking через кнопку Main App в Telegram.", termsLink:"Условия использования", privacyLink:"Политика конфиденциальности" }
     };
     let language = "en";
     let currency = "USD";
