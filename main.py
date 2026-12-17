@@ -240,7 +240,8 @@ async def start_handler(message: Message):
             message.bot, message.chat.id, message.from_user.id,
             is_russian(message.from_user.language_code),
         )
-    except Exception:
+    except Exception as exc:
+        print(f"SubTracking widget send failed: {type(exc).__name__}: {exc}", flush=True)
         russian = is_russian(message.from_user.language_code)
         await message.answer(
             "Не удалось открыть виджет. Используйте приложение в меню бота." if russian
