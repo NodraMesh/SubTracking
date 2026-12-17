@@ -104,6 +104,13 @@ class SubscriptionCreate(BaseModel):
     renewal_date: str
 
 
+class SubscriptionUpdate(BaseModel):
+    service_name: str = Field(min_length=1, max_length=100)
+    price: float = Field(gt=0, le=1_000_000)
+    currency: str = Field(pattern="^(USD|EUR|RUB)$")
+    renewal_date: str
+
+
 @app.get("/")
 def root():
     return FileResponse("public/index.html")
@@ -154,6 +161,65 @@ def create_subscription(
     db.commit()
     db.refresh(item)
     return {"id": item.id, "status": "created"}
+
+
+@app.patch("/subscriptions/{subscription_id}")
+def update_subscription(
+    subscription_id: int,
+    payload: SubscriptionUpdate,
+    user: User = Depends(current_user),
+    db: Session = Depends(get_db),
+):
+    from datetime import date
+
+    try:
+        renewal_date = date.fromisoformat(payload.renewal_date)
+    except ValueError:
+        raise HTTPException(status_code=422, detail="renewal_date must use YYYY-MM-DD")
+
+    item = db.query(Subscription).filter(
+        Subscription.id == subscription_id,
+        Subscription.user_id == user.id,
+    ).first()
+    if item is None:
+        raise HTTPException(status_code=404, detail="Subscription not found")
+
+    item.service_name = payload.service_name.strip()
+    item.price = payload.price
+    item.currency = payload.currency
+    item.renewal_date = renewal_date
+    db.commit()
+    db.refresh(item)
+    return {
+        "id": item.id,
+        "service_name": item.service_name,
+        "price": float(item.price),
+        "currency": item.currency,
+        "renewal_date": item.renewal_date.isoformat(),
+        "status": item.status,
+    }
+
+
+@app.post("/subscriptions/{subscription_id}/paid")
+def mark_subscription_paid(
+    subscription_id: int,
+    user: User = Depends(current_user),
+    db: Session = Depends(get_db),
+):
+    from datetime import date, timedelta
+
+    item = db.query(Subscription).filter(
+        Subscription.id == subscription_id,
+        Subscription.user_id == user.id,
+    ).first()
+    if item is None:
+        raise HTTPException(status_code=404, detail="Subscription not found")
+
+    base_date = max(item.renewal_date, date.today())
+    item.renewal_date = base_date + timedelta(days=30)
+    db.commit()
+    db.refresh(item)
+    return {"id": item.id, "renewal_date": item.renewal_date.isoformat()}
 
 
 @app.delete("/subscriptions/{subscription_id}", status_code=204)
